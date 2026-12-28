@@ -22,11 +22,21 @@ th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;whit
 th:first-child,td:first-child{text-align:left}
 th button{all:unset;cursor:pointer;font-weight:600}
 th button:focus-visible{outline:2px solid var(--accent)}
+#auth input,#auth button{font:inherit;padding:6px;margin:4px;background:var(--card);color:var(--ink);border:1px solid var(--line)}
+#auth [hidden]{display:none}
 </style>
 </head>
 <body>
 <main>
 <h1>COVID-19 world tracker</h1>
+<form id="auth">
+<span id="who">Log in or sign up</span>
+<span id="fields"><input id="email" type="email" placeholder="Email" aria-label="Email" autocomplete="email" required>
+<input id="pass" type="password" placeholder="Password (8+ characters)" aria-label="Password" minlength="8" autocomplete="current-password" required>
+<button value="in">Log in</button> <button value="up">Sign up</button></span>
+<button type="button" id="out" hidden>Log out</button>
+<p id="msg" role="status"></p>
+</form>
 <p id="status" role="status">Loading the latest data…</p>
 <section class="stats" id="world"></section>
 <p>Choose a period (leave empty for all time). Weeks are counted by their end date.<br><label>From <input type="date" id="from"></label> <label>To <input type="date" id="to"></label> <button id="all">All time</button></p>
@@ -106,6 +116,32 @@ $("head").onclick=e=>{
 };
 refresh();
 setInterval(refresh,3600000);
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+if(!window.supabase){$("msg").textContent="Login did not load. Reload the page.";$("auth").onsubmit=e=>e.preventDefault();return;}
+// The publishable key is meant to be public
+const sb=window.supabase.createClient("https://lfcqynmanyrptvewnmeq.supabase.co","sb_publishable__Jn88ksZd9L8Ze5U1qwIrw_Lg1feLCo");
+function show(session){
+  $("who").textContent=session?`Logged in as ${session.user.email}`:"Log in or sign up";
+  $("fields").hidden=!!session;
+  $("out").hidden=!session;
+}
+sb.auth.onAuthStateChange((event,session)=>show(session));
+$("auth").onsubmit=async e=>{
+  e.preventDefault();
+  const email=$("email").value,password=$("pass").value;
+  const up=e.submitter&&e.submitter.value=="up";
+  $("msg").textContent="Please wait…";
+  const {data,error}=up
+    ?await sb.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname}})
+    :await sb.auth.signInWithPassword({email,password});
+  $("msg").textContent=error?error.message:(up&&!data.session?"Check your email and click the confirmation link.":"");
+};
+$("out").onclick=()=>sb.auth.signOut();
+})();
 </script>
 </body>
 </html>

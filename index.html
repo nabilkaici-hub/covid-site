@@ -14,7 +14,8 @@ p{color:var(--mute)}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1px;background:var(--line);border:1px solid var(--line)}
 .stats div{background:var(--card);padding:14px}
 .stats b{display:block;font-size:1.6rem;color:var(--accent)}
-input{width:100%;box-sizing:border-box;margin:18px 0 8px;padding:10px;font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line)}
+input[type=date],p button{font:inherit;padding:6px;margin-right:10px;background:var(--card);color:var(--ink);border:1px solid var(--line)}
+#search{width:100%;box-sizing:border-box;margin:18px 0 8px;padding:10px;font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line)}
 .wrap{overflow-x:auto;background:var(--card)}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
@@ -28,13 +29,14 @@ th button:focus-visible{outline:2px solid var(--accent)}
 <h1>COVID-19 world tracker</h1>
 <p id="status" role="status">Loading the latest data…</p>
 <section class="stats" id="world"></section>
+<p>Choose a period (leave empty for all time). Weeks are counted by their end date.<br><label>From <input type="date" id="from"></label> <label>To <input type="date" id="to"></label> <button id="all">All time</button></p>
 <input id="search" type="search" placeholder="Search a country" aria-label="Search a country">
 <div class="wrap"><table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table></div>
 <p>Source: World Health Organization data, processed by <a href="https://ourworldindata.org/coronavirus">Our World in Data</a>. Figures are reported cases and deaths. Many countries now test and report much less, so real numbers are higher. Each country shows its latest available date.</p>
 </main>
 <script>
-const SETS=[["Total cases","cases","cumulative"],["Total deaths","deaths","cumulative"],["Cases in latest week","cases","weekly"],["Deaths in latest week","deaths","weekly"]];
-const url=(m,i)=>`https://ourworldindata.org/grapher/covid.csv?v=1&csvType=full&useColumnShortNames=true&metric=${m}&interval=${i}&relative=absolute`;
+const METRICS=["cases","deaths"];
+const url=m=>`https://ourworldindata.org/grapher/covid.csv?v=1&csvType=full&useColumnShortNames=true&metric=${m}&interval=weekly&relative=absolute`;
 const $=id=>document.getElementById(id);
 let data={},sortBy=0,dir=-1;
 
@@ -48,34 +50,55 @@ function parseLine(l){
   return out;
 }
 async function load(k){
-  const res=await fetch(url(SETS[k][1],SETS[k][2]));
+  const res=await fetch(url(METRICS[k]));
   if(!res.ok)throw new Error(res.status);
   for(const line of (await res.text()).trim().split(/\r?\n/).slice(1)){
     const [name,code,date,value]=parseLine(line);
     if(name!="World"&&(!code||(code.startsWith("OWID_")&&code!="OWID_KOS")))continue;
     if(value===""||value===undefined)continue;
-    const c=data[name]||(data[name]={v:[],d:[]});
-    if(!c.d[k]||date>c.d[k]){c.d[k]=date;c.v[k]=Number(value);}
+    (data[name]||(data[name]=[[],[]]))[k].push([date,Number(value)]);
   }
 }
 const fmt=n=>n===undefined?"No data":n.toLocaleString("en-US");
+// Returns [period total, latest week, latest date] for one country and metric
+function calc(rows){
+  if(!rows.length)return [];
+  const last=rows.reduce((a,b)=>b[0]>a[0]?b:a);
+  const from=$("from").value,to=$("to").value;
+  let sum;
+  for(const [d,v] of rows){
+    // count one value every 7 days, so no week is added twice
+    if(Math.round((Date.parse(last[0])-Date.parse(d))/864e5)%7)continue;
+    if((from&&d<from)||(to&&d>to))continue;
+    sum=(sum||0)+v;
+  }
+  return [sum,last[1],last[0]];
+}
+const TITLES=["Cases in period","Deaths in period","Cases in latest week","Deaths in latest week"];
+function row(name){
+  const c=calc(data[name]?.[0]||[]),d=calc(data[name]?.[1]||[]);
+  return {name,v:[c[0],d[0],c[1],d[1]],date:[c[2],d[2]].filter(Boolean).sort().pop()||""};
+}
 function render(){
-  const w=data.World||{v:[],d:[]};
-  $("world").innerHTML=SETS.map((s,k)=>`<div>${s[0]} (world)<b>${fmt(w.v[k])}</b>${w.d[k]||""}</div>`).join("");
-  $("head").innerHTML=["Country",...SETS.map(s=>s[0]),"Updated"].map((t,i)=>i<5?`<th><button data-i="${i-1}">${t}</button></th>`:`<th>${t}</th>`).join("");
+  const w=row("World");
+  $("world").innerHTML=TITLES.map((t,k)=>`<div>${t} (world)<b>${fmt(w.v[k])}</b></div>`).join("");
+  $("head").innerHTML=["Country",...TITLES].map((t,i)=>`<th><button data-i="${i-1}">${t}</button></th>`).join("")+"<th>Data up to</th>";
   const q=$("search").value.toLowerCase();
-  const names=Object.keys(data).filter(n=>n!="World"&&n.toLowerCase().includes(q));
-  names.sort((a,b)=>sortBy<0?-dir*a.localeCompare(b):dir*((data[a].v[sortBy]??-1)-(data[b].v[sortBy]??-1)));
-  $("rows").innerHTML=names.map(n=>`<tr><td>${n}</td>${SETS.map((s,k)=>`<td>${fmt(data[n].v[k])}</td>`).join("")}<td>${data[n].d.filter(Boolean).sort().pop()}</td></tr>`).join("");
+  const list=Object.keys(data).filter(n=>n!="World"&&n.toLowerCase().includes(q)).map(row);
+  list.sort((a,b)=>sortBy<0?-dir*a.name.localeCompare(b.name):dir*((a.v[sortBy]??-1)-(b.v[sortBy]??-1)));
+  $("rows").innerHTML=list.map(r=>`<tr><td>${r.name}</td>${r.v.map(n=>`<td>${fmt(n)}</td>`).join("")}<td>${r.date}</td></tr>`).join("");
 }
 async function refresh(){
   data={};
-  const r=await Promise.allSettled(SETS.map((s,k)=>load(k)));
+  const r=await Promise.allSettled(METRICS.map((m,k)=>load(k)));
   const bad=r.filter(x=>x.status=="rejected").length;
-  $("status").textContent=bad?`${bad} of 4 data files did not load. Check your internet connection and reload the page.`:`Checked at ${new Date().toLocaleString()}. The page checks again every hour.`;
+  const latest=row("World").date;
+  $("status").textContent=bad?"Some data did not load. Check your internet connection and reload the page.":`Latest data: week ending ${latest}. Last checked: ${new Date().toLocaleString()}.`;
   render();
 }
 $("search").oninput=render;
+$("from").onchange=$("to").onchange=render;
+$("all").onclick=()=>{$("from").value=$("to").value="";render();};
 $("head").onclick=e=>{
   const i=e.target.dataset.i;
   if(i===undefined)return;

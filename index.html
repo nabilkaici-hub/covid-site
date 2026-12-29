@@ -59,8 +59,6 @@ main{max-width:1300px}
 </form>
 <p id="status" role="status">Loading the latest data…</p>
 <section class="stats" id="world"></section>
-<p>Choose a period (leave empty for all time). Weeks are counted by their end date.<br><span id="lock">Subscribers only: log in with a paid account.</span><br><label>From <input type="date" id="from" disabled></label> <label>To <input type="date" id="to" disabled></label> <button id="all" disabled>All time</button></p>
-<div class="tabs"><button id="m0" aria-pressed="true">Cases</button><button id="m1" aria-pressed="false">Deaths</button></div>
 <p id="showing" role="status"></p>
 <div class="maprow">
 <section class="panel"><h2>World map</h2><select id="span" aria-label="Period"><option value="7" selected>Last 7 days</option><option value="28">Last 28 days</option><option value="0">All time / chosen dates</option></select>
@@ -69,8 +67,10 @@ main{max-width:1300px}
 <p id="toprange" dir="auto"></p><div id="top"></div></section>
 </div>
 <div class="two">
-<section class="panel"><h2>Weekly figures</h2><select id="pick" aria-label="Country"></select><p><label>Compare with (subscribers) <select id="pick2" disabled></select></label> <button id="share">Share</button> <input id="link" readonly hidden aria-label="Link" style="width:100%"> <span id="shared" role="status"></span></p><div id="chart"></div><p id="tip" dir="auto" hidden></p></section>
+<section class="panel"><h2>Weekly figures</h2><select id="pick" aria-label="Country"></select><p><label>Compare with <select id="pick2" disabled></select></label> <button id="share">Share</button> <input id="link" readonly hidden aria-label="Link" style="width:100%"> <span id="shared" role="status"></span></p><div id="chart"></div><p id="tip" dir="auto" hidden></p></section>
 </div>
+<p>Choose a period (leave empty for all time). Weeks are counted by their end date.<br><span id="lock"></span><br><label>From <input type="date" id="from" disabled></label> <label>To <input type="date" id="to" disabled></label> <button id="all" disabled>All time</button></p>
+<div class="tabs"><button id="m0" aria-pressed="true">Cases</button><button id="m1" aria-pressed="false">Deaths</button></div>
 <input id="search" type="search" placeholder="Search a country" aria-label="Search a country">
 <div class="wrap"><table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table></div>
 <p class="tabs"><button id="more">Show more</button> <button id="less" hidden>Show less</button></p>
@@ -86,7 +86,8 @@ main{max-width:1300px}
 <script>
 const LANG=["fr","ar"].includes(new URLSearchParams(location.search).get("lang"))?new URLSearchParams(location.search).get("lang"):"en";
 const WORDS={
-"Compare with (subscribers)":["Comparer avec (abonnés)","قارن مع (للمشتركين)"],
+"Date search and country comparison: $20 for a year, or $3 for 30 days. Payment is coming soon.":["Recherche par dates et comparaison de pays : 20 $ par an, ou 3 $ pour 30 jours. Paiement bientôt disponible.","البحث حسب التاريخ ومقارنة الدول: 20 دولارًا في السنة، أو 3 دولارات لمدة 30 يومًا. الدفع متاح قريبًا."],
+"Compare with":["Comparer avec","قارن مع"],
 "Share":["Partager","مشاركة"],"Link copied.":["Lien copié.","تم نسخ الرابط."],
 "Last 7 days":["7 derniers jours","آخر 7 أيام"],
 "Last 28 days":["28 derniers jours","آخر 28 يومًا"],
@@ -365,7 +366,7 @@ let check=0;
 function setPaid(until){
   for(const id of ["from","to","all","pick2"])$(id).disabled=!until;
   if($("pick2").onchange){if(!until)$("pick2").value="";$("pick2").onchange();}
-  $("lock").textContent=until?`${T("Subscription active until")} ${until}`:T("Subscribers only: log in with a paid account.");
+  $("lock").textContent=until?`${T("Subscription active until")} ${until}`:($("out").hidden?"":T("Date search and country comparison: $20 for a year, or $3 for 30 days. Payment is coming soon."));
   if(!until){$("from").value=$("to").value="";if($("from").onchange)$("from").onchange();}
 }
 async function checkPaid(session){

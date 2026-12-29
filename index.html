@@ -24,10 +24,13 @@ th button{all:unset;cursor:pointer;font-weight:600}
 th button:focus-visible{outline:2px solid var(--accent)}
 #auth input,#auth button{font:inherit;padding:6px;margin:4px;background:var(--card);color:var(--ink);border:1px solid var(--line)}
 #auth [hidden]{display:none}
+nav{text-align:end}a{color:var(--accent)}select{font:inherit;padding:6px;background:var(--card);color:var(--ink)}
+[dir=rtl] th:first-child,[dir=rtl] td:first-child{text-align:right}
 </style>
 </head>
 <body>
 <main>
+<nav><a href="?lang=en">English</a> · <a href="?lang=fr">Français</a> · <a href="?lang=ar">العربية</a></nav>
 <h1>COVID-19 world tracker</h1>
 <form id="auth">
 <span id="who">Log in or sign up</span>
@@ -42,8 +45,63 @@ th button:focus-visible{outline:2px solid var(--accent)}
 <p>Choose a period (leave empty for all time). Weeks are counted by their end date.<br><span id="lock">Subscribers only: log in with a paid account.</span><br><label>From <input type="date" id="from" disabled></label> <label>To <input type="date" id="to" disabled></label> <button id="all" disabled>All time</button></p>
 <input id="search" type="search" placeholder="Search a country" aria-label="Search a country">
 <div class="wrap"><table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table></div>
-<p>Source: World Health Organization data, processed by <a href="https://ourworldindata.org/coronavirus">Our World in Data</a>. Figures are reported cases and deaths. Many countries now test and report much less, so real numbers are higher. Each country shows its latest available date.</p>
+<h2>Weekly cases by country</h2>
+<select id="pick" aria-label="Country"></select>
+<div id="chart"></div>
+<h2>Understanding the numbers</h2>
+<ul><li>A case is a reported infection. People who were not tested are not counted.</li>
+<li>A zero can mean that nothing was reported, not that nobody was ill.</li>
+<li>Countries test and report differently, so compare them with care.</li></ul>
+<p><a href="https://ourworldindata.org/coronavirus">Source: World Health Organization data, processed by Our World in Data.</a></p>
+
 </main>
+<script>
+const LANG=["fr","ar"].includes(new URLSearchParams(location.search).get("lang"))?new URLSearchParams(location.search).get("lang"):"en";
+const WORDS={
+"COVID-19 world tracker":["Suivi mondial du COVID-19","متتبع كوفيد-19 العالمي"],
+"Log in or sign up":["Connexion ou inscription","سجّل الدخول أو أنشئ حسابًا"],
+"Logged in as":["Connecté :","تم الدخول باسم"],
+"Email":["E-mail","البريد الإلكتروني"],
+"Password (8+ characters)":["Mot de passe (8 caractères min.)","كلمة المرور (8 أحرف على الأقل)"],
+"Log in":["Se connecter","تسجيل الدخول"],
+"Sign up":["S’inscrire","إنشاء حساب"],
+"Log out":["Se déconnecter","تسجيل الخروج"],
+"Please wait…":["Veuillez patienter…","يرجى الانتظار…"],
+"Check your email and click the confirmation link.":["Cliquez sur le lien de confirmation reçu par e-mail.","افتح بريدك واضغط على رابط التأكيد."],
+"Login did not load. Reload the page.":["La connexion n’a pas chargé. Rechargez la page.","لم يتم تحميل تسجيل الدخول. أعد تحميل الصفحة."],
+"Subscribers only: log in with a paid account.":["Réservé aux abonnés : connectez-vous avec un compte payant.","للمشتركين فقط: ادخل بحساب مدفوع."],
+"Subscription active until":["Abonnement actif jusqu’au","الاشتراك فعّال إلى غاية"],
+"Could not check your subscription. Reload the page.":["Impossible de vérifier l’abonnement. Rechargez la page.","تعذر التحقق من الاشتراك. أعد تحميل الصفحة."],
+"Loading the latest data…":["Chargement des données…","جارٍ تحميل البيانات…"],
+"Latest data: week ending":["Dernières données : semaine se terminant le","آخر البيانات: الأسبوع المنتهي في"],
+"Last checked:":["Vérifié le","آخر تحقق:"],
+"Some data did not load. Check your internet connection and reload the page.":["Certaines données n’ont pas chargé. Vérifiez la connexion et rechargez.","لم تُحمَّل بعض البيانات. تحقق من الاتصال وأعد التحميل."],
+"Choose a period (leave empty for all time). Weeks are counted by their end date.":["Choisissez une période (vide = tout). Une semaine compte selon sa date de fin.","اختر فترة (اتركها فارغة لكل المدة). يُحسب الأسبوع حسب تاريخ نهايته."],
+"From":["Du","من"],"To":["Au","إلى"],
+"All time":["Toute la période","كل المدة"],
+"Search a country":["Chercher un pays (nom en anglais)","ابحث عن بلد (الاسم بالإنجليزية)"],
+"Cases in period":["Cas sur la période","الإصابات في الفترة"],
+"Deaths in period":["Décès sur la période","الوفيات في الفترة"],
+"Cases in latest week":["Cas, dernière semaine","إصابات آخر أسبوع"],
+"Deaths in latest week":["Décès, dernière semaine","وفيات آخر أسبوع"],
+"world":["monde","العالم"],"Country":["Pays","البلد"],"Data up to":["Données jusqu’au","البيانات حتى"],
+"No data":["Pas de données","لا توجد بيانات"],
+"Weekly cases by country":["Cas par semaine et par pays","الإصابات الأسبوعية حسب البلد"],
+"Highest week:":["Semaine record :","أعلى أسبوع:"],
+"Understanding the numbers":["Comprendre les chiffres","فهم الأرقام"],
+"A case is a reported infection. People who were not tested are not counted.":["Un cas est une infection déclarée. Les personnes non testées ne sont pas comptées.","الإصابة هي حالة مُبلَّغ عنها. من لم يُجرِ فحصًا لا يُحسب."],
+"A zero can mean that nothing was reported, not that nobody was ill.":["Un zéro peut signifier aucune déclaration, et non aucun malade.","قد يعني الصفر عدم التبليغ، وليس عدم وجود مرضى."],
+"Countries test and report differently, so compare them with care.":["Les pays testent et déclarent différemment : comparez avec prudence.","تختلف الدول في الفحص والتبليغ، لذا قارن بينها بحذر."],
+"Source: World Health Organization data, processed by Our World in Data.":["Source : données de l’Organisation mondiale de la Santé, traitées par Our World in Data.","المصدر: بيانات منظمة الصحة العالمية، بمعالجة Our World in Data."]
+};
+const T=t=>LANG=="en"||!WORDS[t]?t:WORDS[t][LANG=="fr"?0:1];
+document.documentElement.lang=LANG;
+document.documentElement.dir=LANG=="ar"?"rtl":"ltr";
+document.title=T("COVID-19 world tracker");
+const walk=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+for(let n;(n=walk.nextNode());){const t=n.textContent.trim();if(WORDS[t])n.textContent=n.textContent.replace(t,T(t));}
+for(const el of document.querySelectorAll("[placeholder]")){el.placeholder=T(el.placeholder);el.setAttribute("aria-label",el.placeholder);}
+</script>
 <script>
 const METRICS=["cases","deaths"];
 const url=m=>`https://ourworldindata.org/grapher/covid.csv?v=1&csvType=full&useColumnShortNames=true&metric=${m}&interval=weekly&relative=absolute`;
@@ -69,7 +127,7 @@ async function load(k){
     (data[name]||(data[name]=[[],[]]))[k].push([date,Number(value)]);
   }
 }
-const fmt=n=>n===undefined?"No data":n.toLocaleString("en-US");
+const fmt=n=>n===undefined?T("No data"):n.toLocaleString("en-US");
 // Returns [period total, latest week, latest date] for one country and metric
 function calc(rows){
   if(!rows.length)return [];
@@ -89,10 +147,25 @@ function row(name){
   const c=calc(data[name]?.[0]||[]),d=calc(data[name]?.[1]||[]);
   return {name,v:[c[0],d[0],c[1],d[1]],date:[c[2],d[2]].filter(Boolean).sort().pop()||""};
 }
+function chart(){
+  const rows=[...(data[$("pick").value]?.[0]||[])].sort((a,b)=>a[0]<b[0]?-1:1);
+  if(!rows.length){$("chart").textContent=T("No data");return;}
+  const end=Date.parse(rows[rows.length-1][0]);
+  const w=rows.filter(r=>Math.round((end-Date.parse(r[0]))/864e5)%7==0);
+  const max=Math.max(1,...w.map(r=>r[1]));
+  const pts=w.map((r,i)=>`${i*600/Math.max(1,w.length-1)},${150-r[1]/max*145}`).join(" ");
+  $("chart").innerHTML=`<p>${T("Highest week:")} ${fmt(max)}</p><svg viewBox="0 0 600 150" width="100%" role="img" aria-label="${T("Weekly cases by country")}" style="direction:ltr"><polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="2"/></svg><p dir="ltr" style="display:flex;justify-content:space-between"><span>${w[0][0]}</span><span>${w[w.length-1][0]}</span></p>`;
+}
+function fillPick(){
+  const names=Object.keys(data).sort(),old=$("pick").value;
+  $("pick").innerHTML=names.map(n=>`<option>${n}</option>`).join("");
+  $("pick").value=names.includes(old)?old:names.includes("Algeria")?"Algeria":names[0]||"";
+  chart();
+}
 function render(){
   const w=row("World");
-  $("world").innerHTML=TITLES.map((t,k)=>`<div>${t} (world)<b>${fmt(w.v[k])}</b></div>`).join("");
-  $("head").innerHTML=["Country",...TITLES].map((t,i)=>`<th><button data-i="${i-1}">${t}</button></th>`).join("")+"<th>Data up to</th>";
+  $("world").innerHTML=TITLES.map((t,k)=>`<div>${T(t)} (${T("world")})<b>${fmt(w.v[k])}</b></div>`).join("");
+  $("head").innerHTML=["Country",...TITLES].map(T).map((t,i)=>`<th><button data-i="${i-1}">${t}</button></th>`).join("")+`<th>${T("Data up to")}</th>`;
   const q=$("search").value.toLowerCase();
   const list=Object.keys(data).filter(n=>n!="World"&&n.toLowerCase().includes(q)).map(row);
   list.sort((a,b)=>sortBy<0?-dir*a.name.localeCompare(b.name):dir*((a.v[sortBy]??-1)-(b.v[sortBy]??-1)));
@@ -103,9 +176,11 @@ async function refresh(){
   const r=await Promise.allSettled(METRICS.map((m,k)=>load(k)));
   const bad=r.filter(x=>x.status=="rejected").length;
   const latest=row("World").date;
-  $("status").textContent=bad?"Some data did not load. Check your internet connection and reload the page.":`Latest data: week ending ${latest}. Last checked: ${new Date().toLocaleString()}.`;
+  $("status").textContent=bad?T("Some data did not load. Check your internet connection and reload the page."):`${T("Latest data: week ending")} ${latest}. ${T("Last checked:")} ${new Date().toLocaleString()}`;
   render();
+  fillPick();
 }
+$("pick").onchange=chart;
 $("search").oninput=render;
 $("from").onchange=$("to").onchange=render;
 $("all").onclick=()=>{$("from").value=$("to").value="";render();};
@@ -121,13 +196,13 @@ setInterval(refresh,3600000);
 <script>
 (()=>{
 const $=id=>document.getElementById(id);
-if(!window.supabase){$("msg").textContent="Login did not load. Reload the page.";$("auth").onsubmit=e=>e.preventDefault();return;}
+if(!window.supabase){$("msg").textContent=T("Login did not load. Reload the page.");$("auth").onsubmit=e=>e.preventDefault();return;}
 // The publishable key is meant to be public
 const sb=window.supabase.createClient("https://lfcqynmanyrptvewnmeq.supabase.co","sb_publishable__Jn88ksZd9L8Ze5U1qwIrw_Lg1feLCo");
 let check=0;
 function setPaid(until){
   for(const id of ["from","to","all"])$(id).disabled=!until;
-  $("lock").textContent=until?`Subscription active until ${until}.`:"Subscribers only: log in with a paid account.";
+  $("lock").textContent=until?`${T("Subscription active until")} ${until}`:T("Subscribers only: log in with a paid account.");
   if(!until){$("from").value=$("to").value="";if($("from").onchange)$("from").onchange();}
 }
 async function checkPaid(session){
@@ -136,12 +211,12 @@ async function checkPaid(session){
   if(!session)return;
   const {data,error}=await sb.from("subscribers").select("paid_until").maybeSingle();
   if(n!==check)return;
-  if(error){$("lock").textContent="Could not check your subscription. Reload the page.";return;}
+  if(error){$("lock").textContent=T("Could not check your subscription. Reload the page.");return;}
   const today=new Date().toISOString().slice(0,10);
   if(data&&data.paid_until>=today)setPaid(data.paid_until);
 }
 function show(session){
-  $("who").textContent=session?`Logged in as ${session.user.email}`:"Log in or sign up";
+  $("who").textContent=session?`${T("Logged in as")} ${session.user.email}`:T("Log in or sign up");
   $("fields").hidden=!!session;
   $("out").hidden=!session;
 }
@@ -150,11 +225,11 @@ $("auth").onsubmit=async e=>{
   e.preventDefault();
   const email=$("email").value,password=$("pass").value;
   const up=e.submitter&&e.submitter.value=="up";
-  $("msg").textContent="Please wait…";
+  $("msg").textContent=T("Please wait…");
   const {data,error}=up
-    ?await sb.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname}})
+    ?await sb.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname+location.search}})
     :await sb.auth.signInWithPassword({email,password});
-  $("msg").textContent=error?error.message:(up&&!data.session?"Check your email and click the confirmation link.":"");
+  $("msg").textContent=error?error.message:(up&&!data.session?T("Check your email and click the confirmation link."):"");
 };
 $("out").onclick=()=>sb.auth.signOut();
 })();

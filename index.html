@@ -41,7 +41,8 @@ h2{font-size:1.1rem;margin:0 0 8px}
 @media(max-width:800px){.maprow{grid-template-columns:minmax(0,1fr)}}
 main{max-width:1300px}
 #share{font:inherit;padding:6px 16px;background:#0b6e75;color:#fff;border:0;cursor:pointer}
-#tip{font-weight:700;color:var(--ink);min-height:1.5em}
+#tip{position:fixed;z-index:20;margin:0;padding:6px 10px;background:var(--ink);color:var(--bg);border-radius:6px;font-weight:700;pointer-events:none;max-width:260px}
+#tip[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -68,7 +69,7 @@ main{max-width:1300px}
 <p id="toprange" dir="auto"></p><div id="top"></div></section>
 </div>
 <div class="two">
-<section class="panel"><h2>Weekly figures</h2><select id="pick" aria-label="Country"></select><p><label>Compare with (subscribers) <select id="pick2" disabled></select></label> <button id="share">Share</button> <input id="link" readonly hidden aria-label="Link" style="width:100%"> <span id="shared" role="status"></span></p><div id="chart"></div><p id="tip" dir="auto">&nbsp;</p></section>
+<section class="panel"><h2>Weekly figures</h2><select id="pick" aria-label="Country"></select><p><label>Compare with (subscribers) <select id="pick2" disabled></select></label> <button id="share">Share</button> <input id="link" readonly hidden aria-label="Link" style="width:100%"> <span id="shared" role="status"></span></p><div id="chart"></div><p id="tip" dir="auto" hidden></p></section>
 </div>
 <input id="search" type="search" placeholder="Search a country" aria-label="Search a country">
 <div class="wrap"><table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table></div>
@@ -228,10 +229,16 @@ function hover(e){
     const first=Date.parse(points[0][0]),t=first+f*(Date.parse(points[points.length-1][0])-first);
     p=points.reduce((a,c)=>Math.abs(Date.parse(c[0])-t)<Math.abs(Date.parse(a[0])-t)?c:a);
   }else p=points[Math.min(points.length-1,Math.floor(f*points.length))];
-  $("tip").textContent=`${p[0]} — ${p[1]}`;
+  const tip=$("tip");
+  tip.textContent=`${p[0]} — ${p[1]}`;
+  tip.hidden=false;
+  // beside the pointer, and never off the screen
+  const x=e.clientX+14,w=tip.offsetWidth;
+  tip.style.left=Math.max(4,x+w>innerWidth?e.clientX-w-14:x)+"px";
+  tip.style.top=Math.max(4,e.clientY-tip.offsetHeight-10)+"px";
 }
 function chart(){
-  $("shared").textContent="";$("link").hidden=true;$("tip").textContent="\u00a0";points=[];
+  $("shared").textContent="";$("link").hidden=true;$("tip").hidden=true;points=[];
   const other=$("pick2").disabled?"":$("pick2").value;
   if(other){compare($("pick").value,other);return;}
   const rows=[...(data[$("pick").value]?.[metric]||[])].sort((a,b)=>a[0]<b[0]?-1:1);
@@ -241,7 +248,7 @@ function chart(){
   const max=Math.max(1,...w.map(r=>r[1]));
   const step=600/w.length;
   points=w.map(r=>[r[0],fmt(r[1])]);
-  const bars=w.map((r,i)=>`<rect x="${i*step}" y="${150-r[1]/max*145}" width="${step}" height="${r[1]/max*145}" fill="var(--accent)"><title>${r[0]}: ${fmt(r[1])}</title></rect>`).join("");
+  const bars=w.map((r,i)=>`<rect x="${i*step}" y="${150-r[1]/max*145}" width="${step}" height="${r[1]/max*145}" fill="var(--accent)"></rect>`).join("");
   $("chart").innerHTML=`<p>${T("Highest week:")} ${fmt(max)}</p><svg viewBox="0 0 600 150" width="100%" style="direction:ltr" role="img" aria-label="${T("Weekly figures")}">${bars}</svg><p dir="ltr" class="ends"><span>${w[0][0]}</span><span>${w[w.length-1][0]}</span></p>`;
 }
 function visuals(){
@@ -332,6 +339,7 @@ async function refresh(){
 $("pick").onchange=$("pick2").onchange=chart;
 $("share").onclick=share;
 $("chart").onpointermove=$("chart").onpointerdown=hover;
+$("chart").onpointerleave=()=>{$("tip").hidden=true;};
 $("span").onchange=$("topspan").onchange=visuals;
 $("search").oninput=render;
 $("more").onclick=()=>{shown+=20;render();};

@@ -63,18 +63,28 @@ dialog input{width:100%;box-sizing:border-box}
 #sharemenu{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;margin-top:8px}
 #sharemenu[hidden]{display:none}
 #sharemenu a,#sharemenu button{font:inherit;padding:6px 10px;border:1px solid var(--accent);border-radius:6px;background:var(--card);color:var(--ink);text-decoration:none;cursor:pointer}
+.buy{display:inline-block;background:#e8366f;color:#111;font-weight:700;padding:8px 22px;border-radius:999px;text-decoration:none}
+.buy[hidden]{display:none}
 </style>
 </head>
 <body>
 <main>
 <nav><a href="?lang=en">English</a> · <a href="?lang=fr">Français</a> · <a href="?lang=ar">العربية</a></nav>
 <h1>COVID-19 world tracker</h1>
+<dialog id="newpass">
+<form id="newform">
+<p>Choose a new password</p>
+<input id="pass2" type="password" placeholder="Password (8+ characters)" aria-label="Password" minlength="8" autocomplete="new-password" required>
+<button>Save password</button>
+<p id="msg2" role="status"></p>
+</form>
+</dialog>
 <div id="toprow">
 <form id="auth">
 <span id="who">Log in or sign up</span>
 <span id="fields"><input id="email" type="email" placeholder="Email" aria-label="Email" autocomplete="email" required>
 <input id="pass" type="password" placeholder="Password (8+ characters)" aria-label="Password" minlength="8" autocomplete="current-password" required>
-<button value="in">Log in</button> <button value="up">Sign up</button></span>
+<button value="in">Log in</button> <button value="up">Sign up</button> <button type="button" id="forgot">Forgot password?</button></span>
 <button type="button" id="out" hidden>Log out</button>
 <p id="msg" role="status"></p>
 </form>
@@ -92,7 +102,7 @@ dialog input{width:100%;box-sizing:border-box}
 <div class="two">
 <section class="panel"><h2>Weekly figures</h2><div class="head"><div><select id="pick" aria-label="Country"></select><p><label id="comparebox">Compare with <select id="pick2" disabled></select></label> </p><p class="tabs"><button id="all_" aria-pressed="true">All</button><button id="year" aria-pressed="false">Last year</button></p></div><dl id="summary"></dl></div><div id="chart"></div><p id="tip" dir="auto" hidden></p></section>
 </div>
-<p id="periodbox">Choose a period (leave empty for all time). Weeks are counted by their end date.<br><span id="lock"></span><br><label>From <input type="date" id="from" disabled></label> <label>To <input type="date" id="to" disabled></label> <button id="all" disabled>All time</button></p>
+<p id="periodbox">Choose a period (leave empty for all time). Weeks are counted by their end date.<br><span id="lock"></span> <a id="buy" class="buy" target="_blank" rel="noopener" hidden>Subscribe</a><br><label>From <input type="date" id="from" disabled></label> <label>To <input type="date" id="to" disabled></label> <button id="all" disabled>All time</button></p>
 <div class="tabs"><button id="m0" aria-pressed="true">Cases</button><button id="m1" aria-pressed="false">Deaths</button></div>
 <input id="search" type="search" placeholder="Search a country" aria-label="Search a country">
 <div class="wrap"><table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table></div>
@@ -109,13 +119,19 @@ dialog input{width:100%;box-sizing:border-box}
 <script>
 const LANG=["fr","ar"].includes(new URLSearchParams(location.search).get("lang"))?new URLSearchParams(location.search).get("lang"):"en";
 const WORDS={
+"Forgot password?":["Mot de passe oublié ?","نسيت كلمة المرور؟"],
+"Choose a new password":["Choisissez un nouveau mot de passe","اختر كلمة مرور جديدة"],
+"Save password":["Enregistrer","حفظ كلمة المرور"],
+"Type your email first.":["Saisissez d’abord votre e-mail.","اكتب بريدك الإلكتروني أولًا."],
+"If this email has an account, a reset link is on its way.":["Si un compte existe, un lien de réinitialisation arrive.","إذا كان لهذا البريد حساب، فسيصلك رابط إعادة التعيين."],
+"Subscribe":["S’abonner","اشترك"],
 "Copy link":["Copier le lien","نسخ الرابط"],
 "Close":["Fermer","إغلاق"],
 "Total cases":["Total des cas","إجمالي الإصابات"],"Total deaths":["Total des décès","إجمالي الوفيات"],
 "Worst week":["Pire semaine","أسوأ أسبوع"],"Last week with cases":["Dernière semaine avec des cas","آخر أسبوع سُجلت فيه إصابات"],
 "Cases, last 28 days":["Cas, 28 derniers jours","الإصابات في آخر 28 يومًا"],
 "All":["Tout","الكل"],"Last year":["Dernière année","آخر سنة"],
-"Date search and country comparison: $20 for a year, or $3 for 30 days. Payment is coming soon.":["Recherche par dates et comparaison de pays : 20 $ par an, ou 3 $ pour 30 jours. Paiement bientôt disponible.","البحث حسب التاريخ ومقارنة الدول: 20 دولارًا في السنة، أو 3 دولارات لمدة 30 يومًا. الدفع متاح قريبًا."],
+"Date search and country comparison: $3 a month or $20 a year. After paying, reload this page.":["Recherche par dates et comparaison de pays : 3 $ par mois ou 20 $ par an. Après le paiement, rechargez la page.","البحث حسب التاريخ ومقارنة الدول: 3 دولارات شهريًا أو 20 دولارًا سنويًا. بعد الدفع، أعد تحميل الصفحة."],
 "Compare with":["Comparer avec","قارن مع"],
 "Share":["Partager","مشاركة"],"Link copied.":["Lien copié.","تم نسخ الرابط."],
 "Last 7 days":["7 derniers jours","آخر 7 أيام"],
@@ -419,9 +435,10 @@ if(!window.supabase){$("msg").textContent=T("Login did not load. Reload the page
 const sb=window.supabase.createClient("https://lfcqynmanyrptvewnmeq.supabase.co","sb_publishable__Jn88ksZd9L8Ze5U1qwIrw_Lg1feLCo");
 let check=0;
 function setPaid(until){
+  for(const id of ["buy","buy2"])if($(id))$(id).hidden=!!until||$("out").hidden;
   for(const id of ["from","to","all","pick2"])$(id).disabled=!until;
   if($("pick2").onchange){if(!until)$("pick2").value="";$("pick2").onchange();}
-  $("lock").textContent=until?`${T("Subscription active until")} ${until}`:($("out").hidden?"":T("Date search and country comparison: $20 for a year, or $3 for 30 days. Payment is coming soon."));
+  $("lock").textContent=until?`${T("Subscription active until")} ${until}`:($("out").hidden?"":T("Date search and country comparison: $3 a month or $20 a year. After paying, reload this page."));
   if(!until){$("from").value=$("to").value="";if($("from").onchange)$("from").onchange();}
 }
 async function checkPaid(session){
@@ -438,8 +455,25 @@ function show(session){
   $("who").textContent=session?`${T("Logged in as")} ${session.user.email}`:T("Log in or sign up");
   $("fields").hidden=!!session;
   $("out").hidden=!session;
+  // the buyer must pay with the same email as their account here
+  if(session)for(const id of ["buy","buy2"])if($(id))$(id).href=`https://nabilkaici.gumroad.com/l/dfnhq?wanted=true&email=${encodeURIComponent(session.user.email)}`;
 }
-sb.auth.onAuthStateChange((event,session)=>{show(session);setTimeout(()=>checkPaid(session),0);});
+$("forgot").onclick=async()=>{
+  const email=$("email").value.trim();
+  if(!email){$("msg").textContent=T("Type your email first.");$("email").focus();return;}
+  $("msg").textContent=T("Please wait…");
+  const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
+  $("msg").textContent=error?error.message:T("If this email has an account, a reset link is on its way.");
+};
+$("newform").onsubmit=async e=>{
+  e.preventDefault();
+  const {error}=await sb.auth.updateUser({password:$("pass2").value});
+  if(error){$("msg2").textContent=error.message;return;}
+  $("pass2").value="";$("newpass").close();
+};
+sb.auth.onAuthStateChange((event,session)=>{
+  // the reset link in the email brings the person back here
+  if(event=="PASSWORD_RECOVERY"&&!$("newpass").open)$("newpass").showModal();show(session);setTimeout(()=>checkPaid(session),0);});
 $("auth").onsubmit=async e=>{
   e.preventDefault();
   const email=$("email").value,password=$("pass").value;
@@ -456,6 +490,7 @@ $("out").onclick=()=>sb.auth.signOut();
 <dialog id="join">
 <div id="slot"></div>
 <p id="price"></p>
+<p><a id="buy2" class="buy" target="_blank" rel="noopener" hidden>Subscribe</a></p>
 <button type="button" id="closejoin">Close</button>
 </dialog>
 <script>

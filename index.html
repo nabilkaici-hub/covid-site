@@ -48,6 +48,12 @@ main{max-width:1300px}
 #summary div{border:1px solid var(--line);border-radius:6px;padding:8px}
 #summary dt{color:var(--mute);font-size:.85rem}#summary dd{margin:0;font-size:1.25rem;font-weight:700;color:var(--accent)}
 #summary small{display:block;font-size:.8rem;font-weight:400;color:var(--mute)}
+#periodbox :disabled,#comparebox :disabled{pointer-events:none}
+#periodbox,#comparebox{cursor:pointer}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--accent);border-radius:10px;padding:20px;max-width:min(360px,90vw)}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog input{width:100%;box-sizing:border-box}
+#closejoin{font:inherit;padding:6px 14px}
 </style>
 </head>
 <body>
@@ -72,9 +78,9 @@ main{max-width:1300px}
 <p id="toprange" dir="auto"></p><div id="top"></div></section>
 </div>
 <div class="two">
-<section class="panel"><h2>Weekly figures</h2><div class="head"><div><select id="pick" aria-label="Country"></select><p><label>Compare with <select id="pick2" disabled></select></label> <button id="share">Share</button> <input id="link" readonly hidden aria-label="Link" style="width:100%"> <span id="shared" role="status"></span></p><p class="tabs"><button id="all_" aria-pressed="true">All</button><button id="year" aria-pressed="false">Last year</button></p></div><dl id="summary"></dl></div><div id="chart"></div><p id="tip" dir="auto" hidden></p></section>
+<section class="panel"><h2>Weekly figures</h2><div class="head"><div><select id="pick" aria-label="Country"></select><p><label id="comparebox">Compare with <select id="pick2" disabled></select></label> <button id="share">Share</button> <input id="link" readonly hidden aria-label="Link" style="width:100%"> <span id="shared" role="status"></span></p><p class="tabs"><button id="all_" aria-pressed="true">All</button><button id="year" aria-pressed="false">Last year</button></p></div><dl id="summary"></dl></div><div id="chart"></div><p id="tip" dir="auto" hidden></p></section>
 </div>
-<p>Choose a period (leave empty for all time). Weeks are counted by their end date.<br><span id="lock"></span><br><label>From <input type="date" id="from" disabled></label> <label>To <input type="date" id="to" disabled></label> <button id="all" disabled>All time</button></p>
+<p id="periodbox">Choose a period (leave empty for all time). Weeks are counted by their end date.<br><span id="lock"></span><br><label>From <input type="date" id="from" disabled></label> <label>To <input type="date" id="to" disabled></label> <button id="all" disabled>All time</button></p>
 <div class="tabs"><button id="m0" aria-pressed="true">Cases</button><button id="m1" aria-pressed="false">Deaths</button></div>
 <input id="search" type="search" placeholder="Search a country" aria-label="Search a country">
 <div class="wrap"><table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table></div>
@@ -91,6 +97,7 @@ main{max-width:1300px}
 <script>
 const LANG=["fr","ar"].includes(new URLSearchParams(location.search).get("lang"))?new URLSearchParams(location.search).get("lang"):"en";
 const WORDS={
+"Close":["Fermer","إغلاق"],
 "Total cases":["Total des cas","إجمالي الإصابات"],"Total deaths":["Total des décès","إجمالي الوفيات"],
 "Worst week":["Pire semaine","أسوأ أسبوع"],"Last week with cases":["Dernière semaine avec des cas","آخر أسبوع سُجلت فيه إصابات"],
 "Cases, last 28 days":["Cas, 28 derniers jours","الإصابات في آخر 28 يومًا"],
@@ -422,6 +429,32 @@ $("auth").onsubmit=async e=>{
   $("msg").textContent=error?error.message:(up&&!data.session?T("Check your email and click the confirmation link."):"");
 };
 $("out").onclick=()=>sb.auth.signOut();
+})();
+</script>
+<dialog id="join">
+<div id="slot"></div>
+<p id="price"></p>
+<button type="button" id="closejoin">Close</button>
+</dialog>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const dialog=$("join"),form=$("auth"),home=document.createComment("auth");
+form.before(home);
+$("closejoin").textContent=T("Close");
+// locked controls swallow clicks, so the style below lets the click reach the box around them
+document.addEventListener("click",e=>{
+  if(!$("from").disabled||!e.target.closest("#periodbox,#comparebox"))return;
+  e.preventDefault();
+  const loggedIn=!$("out").hidden;
+  if(loggedIn)$("price").textContent=$("lock").textContent;
+  else{$("price").textContent="";$("slot").append(form);}
+  if(!dialog.open)dialog.showModal();
+});
+$("closejoin").onclick=()=>dialog.close();
+dialog.onclose=()=>home.after(form);
+// close the menu once the visitor is logged in
+new MutationObserver(()=>{if(!$("out").hidden&&$("slot").contains(form))dialog.close();}).observe($("out"),{attributes:true});
 })();
 </script>
 </body>

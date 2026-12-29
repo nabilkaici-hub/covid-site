@@ -37,6 +37,9 @@ h2{font-size:1.1rem;margin:0 0 8px}
 .ends{display:flex;justify-content:space-between}
 .tabs [hidden]{display:none}
 #showing{font-size:1.3rem;font-weight:700;color:var(--ink)}
+.maprow{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px}
+@media(max-width:800px){.maprow{grid-template-columns:minmax(0,1fr)}}
+main{max-width:1300px}
 </style>
 </head>
 <body>
@@ -56,11 +59,14 @@ h2{font-size:1.1rem;margin:0 0 8px}
 <p>Choose a period (leave empty for all time). Weeks are counted by their end date.<br><span id="lock">Subscribers only: log in with a paid account.</span><br><label>From <input type="date" id="from" disabled></label> <label>To <input type="date" id="to" disabled></label> <button id="all" disabled>All time</button></p>
 <div class="tabs"><button id="m0" aria-pressed="true">Cases</button><button id="m1" aria-pressed="false">Deaths</button></div>
 <p id="showing" role="status"></p>
+<div class="maprow">
 <section class="panel"><h2>World map</h2><select id="span" aria-label="Period"><option value="7" selected>Last 7 days</option><option value="28">Last 28 days</option><option value="0">All time / chosen dates</option></select>
 <p id="range" dir="auto"></p><div id="map"></div></section>
+<section class="panel"><h2>Top 10 countries</h2><select id="topspan" aria-label="Period"><option value="7" selected>Last 7 days</option><option value="28">Last 28 days</option><option value="0">All time / chosen dates</option></select>
+<p id="toprange" dir="auto"></p><div id="top"></div></section>
+</div>
 <div class="two">
 <section class="panel"><h2>Weekly figures</h2><select id="pick" aria-label="Country"></select><div id="chart"></div></section>
-<section class="panel"><h2>Top 10 countries</h2><div id="top"></div></section>
 </div>
 <input id="search" type="search" placeholder="Search a country" aria-label="Search a country">
 <div class="wrap"><table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table></div>
@@ -196,15 +202,17 @@ function visuals(){
   const four=wr.filter(r=>{const d=Math.round((Date.parse(end)-Date.parse(r[0]))/864e5);return d%7==0&&d<28;}).reduce((a,r)=>a+r[1],0);
   $("showing").textContent=T(metric?"Showing: DEATHS":"Showing: CASES")+(end?` · ${T("World, 28 days to")} ${end}: ${fmt(four)}`:"");
   const all=Object.keys(data).filter(n=>n!="World").map(row);
-  const top=all.filter(r=>r.v[metric]).sort((a,b)=>b.v[metric]-a.v[metric]).slice(0,10);
-  $("top").innerHTML=top.map(r=>`<div class="bar"><span>${r.name}</span><b>${fmt(r.v[metric])}</b><i style="width:${r.v[metric]/top[0].v[metric]*100}%"></i></div>`).join("")||T("No data");
   // map period: counted back from the newest week in the data
   const days=Number($("span").value===""?7:$("span").value);
-  const sum=rows=>{let t;for(const [d,v] of rows){const n=Math.round((Date.parse(end)-Date.parse(d))/864e5);if(n%7==0&&n>=0&&n<days)t=(t||0)+v;}return t;};
+  const sum=(rows,days)=>{let t;for(const [d,v] of rows){const n=Math.round((Date.parse(end)-Date.parse(d))/864e5);if(n%7==0&&n>=0&&n<days)t=(t||0)+v;}return t;};
   $("range").textContent=days?`${T(days==7?"Last 7 days":"Last 28 days")} → ${end}`:T("All time / chosen dates");
+  const td=Number($("topspan").value===""?7:$("topspan").value);
+  $("toprange").textContent=td?`${T(td==7?"Last 7 days":"Last 28 days")} → ${end}`:T("All time / chosen dates");
+  const top=all.map(r=>({name:r.name,n:td?sum(data[r.name][metric],td):r.v[metric]})).filter(r=>r.n>0).sort((a,b)=>b.n-a.n).slice(0,10);
+  $("top").innerHTML=top.map(r=>`<div class="bar"><span>${r.name}</span><b>${fmt(r.n)}</b><i style="width:${r.n/top[0].n*100}%"></i></div>`).join("")||T("No data");
   if(!window.Plotly){$("map").textContent=T("The map did not load. Reload the page.");return;}
   const c=getComputedStyle(document.documentElement),get=v=>c.getPropertyValue(v).trim();
-  const list=all.map(r=>({name:r.name,n:days?sum(data[r.name][metric]):r.v[metric]})).filter(r=>r.n!==undefined&&codes[r.name]?.length==3);
+  const list=all.map(r=>({name:r.name,n:days?sum(data[r.name][metric],days):r.v[metric]})).filter(r=>r.n!==undefined&&codes[r.name]?.length==3);
   // log scale, so smaller countries stay visible
   Plotly.react("map",[{type:"choropleth",locations:list.map(r=>codes[r.name]),z:list.map(r=>Math.log10(Math.max(0,r.n)+1)),zmin:0,zmax:Math.max(1,...list.map(r=>Math.log10(Math.max(0,r.n)+1))),text:list.map(r=>`${r.name}: ${fmt(r.n)}`),hoverinfo:"text",colorscale:[[0,get("--line")],[1,metric?"#d9483b":get("--accent")]],showscale:false}],
     {height:360,margin:{l:0,r:0,t:0,b:0},paper_bgcolor:"rgba(0,0,0,0)",geo:{bgcolor:"rgba(0,0,0,0)",showframe:false,showcoastlines:false,projection:{type:"natural earth"}}},{responsive:true,displayModeBar:false});
@@ -233,8 +241,11 @@ function render(){
 // Newer figures straight from WHO; returns false if the browser cannot load them
 async function loadWHO(){
   try{
-    const res=await fetch("https://srhdpeuwpubsa.blob.core.windows.net/whdh/COVID/WHO-COVID-19-global-data.csv");
-    if(!res.ok)return false;
+    let res;
+    for(const u of ["https://srhdpeuwpubsa.blob.core.windows.net/whdh/COVID/WHO-COVID-19-global-data.csv","https://lfcqynmanyrptvewnmeq.supabase.co/functions/v1/who"]){
+      try{const r=await fetch(u);if(r.ok){res=r;break;}}catch(e){console.warn("Could not load",u,e);}
+    }
+    if(!res)return false;
     const [head,...lines]=(await res.text()).replace(/^\uFEFF/,"").trim().split(/\r?\n/).map(parseLine);
     const [D,I,N,C,X]=["Date_reported","Country_code","Country","New_cases","New_deaths"].map(h=>head.indexOf(h));
     if([D,I,N,C,X].includes(-1))return false;
@@ -268,7 +279,7 @@ async function refresh(){
   fillPick();
 }
 $("pick").onchange=chart;
-$("span").onchange=visuals;
+$("span").onchange=$("topspan").onchange=visuals;
 $("search").oninput=render;
 $("more").onclick=()=>{shown+=20;render();};
 $("less").onclick=()=>{shown=10;render();};

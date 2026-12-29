@@ -54,12 +54,19 @@ dialog{background:var(--card);color:var(--ink);border:1px solid var(--accent);bo
 dialog::backdrop{background:rgba(0,0,0,.6)}
 dialog input{width:100%;box-sizing:border-box}
 #closejoin{font:inherit;padding:6px 14px}
+#share{background:linear-gradient(90deg,#ff7a18,#e8366f);color:#111;font-weight:700;font-size:1.05rem;border-radius:999px;padding:10px 28px;box-shadow:0 0 0 3px rgba(255,122,24,.35)}
+#share:hover{filter:brightness(1.1)}
+#share::before{content:"↗ "}
+#toprow{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:flex-start;margin-top:12px}
+#auth{margin:0}
+#sharebox{margin-inline-start:auto;text-align:end;max-width:360px}
 </style>
 </head>
 <body>
 <main>
 <nav><a href="?lang=en">English</a> · <a href="?lang=fr">Français</a> · <a href="?lang=ar">العربية</a></nav>
 <h1>COVID-19 world tracker</h1>
+<div id="toprow">
 <form id="auth">
 <span id="who">Log in or sign up</span>
 <span id="fields"><input id="email" type="email" placeholder="Email" aria-label="Email" autocomplete="email" required>
@@ -68,6 +75,8 @@ dialog input{width:100%;box-sizing:border-box}
 <button type="button" id="out" hidden>Log out</button>
 <p id="msg" role="status"></p>
 </form>
+<div id="sharebox"><button id="share">Share</button> <span id="shared" role="status"></span><input id="link" readonly hidden aria-label="Link" style="width:100%"> </div>
+</div>
 <p id="status" role="status">Loading the latest data…</p>
 <section class="stats" id="world"></section>
 <p id="showing" role="status"></p>
@@ -78,7 +87,7 @@ dialog input{width:100%;box-sizing:border-box}
 <p id="toprange" dir="auto"></p><div id="top"></div></section>
 </div>
 <div class="two">
-<section class="panel"><h2>Weekly figures</h2><div class="head"><div><select id="pick" aria-label="Country"></select><p><label id="comparebox">Compare with <select id="pick2" disabled></select></label> <button id="share">Share</button> <input id="link" readonly hidden aria-label="Link" style="width:100%"> <span id="shared" role="status"></span></p><p class="tabs"><button id="all_" aria-pressed="true">All</button><button id="year" aria-pressed="false">Last year</button></p></div><dl id="summary"></dl></div><div id="chart"></div><p id="tip" dir="auto" hidden></p></section>
+<section class="panel"><h2>Weekly figures</h2><div class="head"><div><select id="pick" aria-label="Country"></select><p><label id="comparebox">Compare with <select id="pick2" disabled></select></label> </p><p class="tabs"><button id="all_" aria-pressed="true">All</button><button id="year" aria-pressed="false">Last year</button></p></div><dl id="summary"></dl></div><div id="chart"></div><p id="tip" dir="auto" hidden></p></section>
 </div>
 <p id="periodbox">Choose a period (leave empty for all time). Weeks are counted by their end date.<br><span id="lock"></span><br><label>From <input type="date" id="from" disabled></label> <label>To <input type="date" id="to" disabled></label> <button id="all" disabled>All time</button></p>
 <div class="tabs"><button id="m0" aria-pressed="true">Cases</button><button id="m1" aria-pressed="false">Deaths</button></div>

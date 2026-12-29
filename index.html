@@ -26,6 +26,16 @@ th button:focus-visible{outline:2px solid var(--accent)}
 #auth [hidden]{display:none}
 nav{text-align:end}a{color:var(--accent)}select{font:inherit;padding:6px;background:var(--card);color:var(--ink)}
 [dir=rtl] th:first-child,[dir=rtl] td:first-child{text-align:right}
+main{max-width:1150px}
+h1{background:#0b6e75;color:#fff;padding:18px;border-radius:8px}
+h2{font-size:1.1rem;margin:0 0 8px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;margin:12px 0;min-width:0}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.tabs{margin-top:16px}.tabs button{font:inherit;padding:8px 24px;border:1px solid var(--accent);background:var(--card);color:var(--ink);cursor:pointer}
+.tabs button[aria-pressed=true]{background:#0b6e75;color:#fff}
+.bar{display:flex;flex-wrap:wrap;justify-content:space-between;margin-bottom:6px}.bar i{flex-basis:100%;height:6px;background:var(--accent)}
+.ends{display:flex;justify-content:space-between}
+.tabs [hidden]{display:none}
 </style>
 </head>
 <body>
@@ -43,11 +53,16 @@ nav{text-align:end}a{color:var(--accent)}select{font:inherit;padding:6px;backgro
 <p id="status" role="status">Loading the latest data…</p>
 <section class="stats" id="world"></section>
 <p>Choose a period (leave empty for all time). Weeks are counted by their end date.<br><span id="lock">Subscribers only: log in with a paid account.</span><br><label>From <input type="date" id="from" disabled></label> <label>To <input type="date" id="to" disabled></label> <button id="all" disabled>All time</button></p>
+<div class="tabs"><button id="m0" aria-pressed="true">Cases</button><button id="m1" aria-pressed="false">Deaths</button></div>
+<section class="panel"><h2>World map</h2><div id="map"></div></section>
+<div class="two">
+<section class="panel"><h2>Weekly figures</h2><select id="pick" aria-label="Country"></select><div id="chart"></div></section>
+<section class="panel"><h2>Top 10 countries</h2><div id="top"></div></section>
+</div>
 <input id="search" type="search" placeholder="Search a country" aria-label="Search a country">
 <div class="wrap"><table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table></div>
-<h2>Weekly cases by country</h2>
-<select id="pick" aria-label="Country"></select>
-<div id="chart"></div>
+<p class="tabs"><button id="more">Show more</button> <button id="less" hidden>Show less</button></p>
+
 <h2>Understanding the numbers</h2>
 <ul><li>A case is a reported infection. People who were not tested are not counted.</li>
 <li>A zero can mean that nothing was reported, not that nobody was ill.</li>
@@ -55,9 +70,16 @@ nav{text-align:end}a{color:var(--accent)}select{font:inherit;padding:6px;backgro
 <p><a href="https://ourworldindata.org/coronavirus">Source: World Health Organization data, processed by Our World in Data.</a></p>
 
 </main>
+<script src="https://cdn.jsdelivr.net/npm/plotly.js-geo-dist-min@2.35.2/plotly-geo.min.js"></script>
 <script>
 const LANG=["fr","ar"].includes(new URLSearchParams(location.search).get("lang"))?new URLSearchParams(location.search).get("lang"):"en";
 const WORDS={
+"Show more":["Afficher plus","عرض المزيد"],"Show less":["Afficher moins","عرض أقل"],
+"The map did not load. Reload the page.":["La carte n’a pas chargé. Rechargez la page.","لم تُحمَّل الخريطة. أعد تحميل الصفحة."],
+"Cases":["Cas","الإصابات"],"Deaths":["Décès","الوفيات"],
+"World map":["Carte du monde","خريطة العالم"],
+"Top 10 countries":["Les 10 premiers pays","أعلى 10 دول"],
+"Weekly figures":["Chiffres hebdomadaires","الأرقام الأسبوعية"],
 "COVID-19 world tracker":["Suivi mondial du COVID-19","متتبع كوفيد-19 العالمي"],
 "Log in or sign up":["Connexion ou inscription","سجّل الدخول أو أنشئ حسابًا"],
 "Logged in as":["Connecté :","تم الدخول باسم"],
@@ -106,7 +128,7 @@ for(const el of document.querySelectorAll("[placeholder]")){el.placeholder=T(el.
 const METRICS=["cases","deaths"];
 const url=m=>`https://ourworldindata.org/grapher/covid.csv?v=1&csvType=full&useColumnShortNames=true&metric=${m}&interval=weekly&relative=absolute`;
 const $=id=>document.getElementById(id);
-let data={},sortBy=0,dir=-1;
+let shown=10,codes={},metric=0,data={},sortBy=0,dir=-1;
 
 function parseLine(l){
   const out=[""];let q=false;
@@ -124,6 +146,7 @@ async function load(k){
     const [name,code,date,value]=parseLine(line);
     if(name!="World"&&(!code||(code.startsWith("OWID_")&&code!="OWID_KOS")))continue;
     if(value===""||value===undefined)continue;
+    codes[name]=code;
     (data[name]||(data[name]=[[],[]]))[k].push([date,Number(value)]);
   }
 }
@@ -148,13 +171,25 @@ function row(name){
   return {name,v:[c[0],d[0],c[1],d[1]],date:[c[2],d[2]].filter(Boolean).sort().pop()||""};
 }
 function chart(){
-  const rows=[...(data[$("pick").value]?.[0]||[])].sort((a,b)=>a[0]<b[0]?-1:1);
+  const rows=[...(data[$("pick").value]?.[metric]||[])].sort((a,b)=>a[0]<b[0]?-1:1);
   if(!rows.length){$("chart").textContent=T("No data");return;}
   const end=Date.parse(rows[rows.length-1][0]);
   const w=rows.filter(r=>Math.round((end-Date.parse(r[0]))/864e5)%7==0);
   const max=Math.max(1,...w.map(r=>r[1]));
-  const pts=w.map((r,i)=>`${i*600/Math.max(1,w.length-1)},${150-r[1]/max*145}`).join(" ");
-  $("chart").innerHTML=`<p>${T("Highest week:")} ${fmt(max)}</p><svg viewBox="0 0 600 150" width="100%" role="img" aria-label="${T("Weekly cases by country")}" style="direction:ltr"><polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="2"/></svg><p dir="ltr" style="display:flex;justify-content:space-between"><span>${w[0][0]}</span><span>${w[w.length-1][0]}</span></p>`;
+  const step=600/w.length;
+  const bars=w.map((r,i)=>`<rect x="${i*step}" y="${150-r[1]/max*145}" width="${step}" height="${r[1]/max*145}" fill="var(--accent)"><title>${r[0]}: ${fmt(r[1])}</title></rect>`).join("");
+  $("chart").innerHTML=`<p>${T("Highest week:")} ${fmt(max)}</p><svg viewBox="0 0 600 150" width="100%" style="direction:ltr" role="img" aria-label="${T("Weekly figures")}">${bars}</svg><p dir="ltr" class="ends"><span>${w[0][0]}</span><span>${w[w.length-1][0]}</span></p>`;
+}
+function visuals(){
+  const all=Object.keys(data).filter(n=>n!="World").map(row);
+  const top=all.filter(r=>r.v[metric]).sort((a,b)=>b.v[metric]-a.v[metric]).slice(0,10);
+  $("top").innerHTML=top.map(r=>`<div class="bar"><span>${r.name}</span><b>${fmt(r.v[metric])}</b><i style="width:${r.v[metric]/top[0].v[metric]*100}%"></i></div>`).join("")||T("No data");
+  if(!window.Plotly){$("map").textContent=T("The map did not load. Reload the page.");return;}
+  const c=getComputedStyle(document.documentElement),get=v=>c.getPropertyValue(v).trim();
+  const list=all.filter(r=>r.v[metric]!==undefined&&codes[r.name]?.length==3);
+  // log scale, so smaller countries stay visible
+  Plotly.react("map",[{type:"choropleth",locations:list.map(r=>codes[r.name]),z:list.map(r=>Math.log10(r.v[metric]+1)),text:list.map(r=>`${r.name}: ${fmt(r.v[metric])}`),hoverinfo:"text",colorscale:[[0,get("--line")],[1,get("--accent")]],showscale:false}],
+    {height:360,margin:{l:0,r:0,t:0,b:0},paper_bgcolor:"rgba(0,0,0,0)",geo:{bgcolor:"rgba(0,0,0,0)",showframe:false,showcoastlines:false,projection:{type:"natural earth"}}},{responsive:true,displayModeBar:false});
 }
 function fillPick(){
   const names=Object.keys(data).sort(),old=$("pick").value;
@@ -162,14 +197,20 @@ function fillPick(){
   $("pick").value=names.includes(old)?old:names.includes("Algeria")?"Algeria":names[0]||"";
   chart();
 }
+for(const k of [0,1])$("m"+k).onclick=()=>{metric=k;for(const j of [0,1])$("m"+j).setAttribute("aria-pressed",j==k);chart();visuals();};
 function render(){
+  visuals();
   const w=row("World");
   $("world").innerHTML=TITLES.map((t,k)=>`<div>${T(t)} (${T("world")})<b>${fmt(w.v[k])}</b></div>`).join("");
   $("head").innerHTML=["Country",...TITLES].map(T).map((t,i)=>`<th><button data-i="${i-1}">${t}</button></th>`).join("")+`<th>${T("Data up to")}</th>`;
   const q=$("search").value.toLowerCase();
   const list=Object.keys(data).filter(n=>n!="World"&&n.toLowerCase().includes(q)).map(row);
   list.sort((a,b)=>sortBy<0?-dir*a.name.localeCompare(b.name):dir*((a.v[sortBy]??-1)-(b.v[sortBy]??-1)));
-  $("rows").innerHTML=list.map(r=>`<tr><td>${r.name}</td>${r.v.map(n=>`<td>${fmt(n)}</td>`).join("")}<td>${r.date}</td></tr>`).join("");
+  // searching looks through every country
+  const visible=q?list:list.slice(0,shown);
+  $("more").hidden=!!q||shown>=list.length;
+  $("less").hidden=!!q||shown<=10;
+  $("rows").innerHTML=visible.map(r=>`<tr><td>${r.name}</td>${r.v.map(n=>`<td>${fmt(n)}</td>`).join("")}<td>${r.date}</td></tr>`).join("");
 }
 async function refresh(){
   data={};
@@ -182,6 +223,8 @@ async function refresh(){
 }
 $("pick").onchange=chart;
 $("search").oninput=render;
+$("more").onclick=()=>{shown+=20;render();};
+$("less").onclick=()=>{shown=10;render();};
 $("from").onchange=$("to").onchange=render;
 $("all").onclick=()=>{$("from").value=$("to").value="";render();};
 $("head").onclick=e=>{

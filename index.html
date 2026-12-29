@@ -76,6 +76,8 @@ h2{font-size:1.1rem;margin:0 0 8px}
 <script>
 const LANG=["fr","ar"].includes(new URLSearchParams(location.search).get("lang"))?new URLSearchParams(location.search).get("lang"):"en";
 const WORDS={
+"Source: WHO file":["Source : fichier de l’OMS","المصدر: ملف منظمة الصحة العالمية"],
+"Source: backup copy (may be older)":["Source : copie de secours (peut être ancienne)","المصدر: نسخة احتياطية (قد تكون أقدم)"],
 "Showing: CASES":["Affichage : CAS","المعروض: الإصابات"],"Showing: DEATHS":["Affichage : DÉCÈS","المعروض: الوفيات"],
 "World, 28 days to":["Monde, 28 jours jusqu’au","العالم، 28 يومًا حتى"],
 "Show more":["Afficher plus","عرض المزيد"],"Show less":["Afficher moins","عرض أقل"],
@@ -220,12 +222,40 @@ function render(){
   $("less").hidden=!!q||shown<=10;
   $("rows").innerHTML=visible.map(r=>`<tr><td>${r.name}</td>${r.v.map(n=>`<td>${fmt(n)}</td>`).join("")}<td>${r.date}</td></tr>`).join("");
 }
+// Newer figures straight from WHO; returns false if the browser cannot load them
+async function loadWHO(){
+  try{
+    const res=await fetch("https://srhdpeuwpubsa.blob.core.windows.net/whdh/COVID/WHO-COVID-19-global-data.csv");
+    if(!res.ok)return false;
+    const [head,...lines]=(await res.text()).replace(/^\uFEFF/,"").trim().split(/\r?\n/).map(parseLine);
+    const [D,I,N,C,X]=["Date_reported","Country_code","Country","New_cases","New_deaths"].map(h=>head.indexOf(h));
+    if([D,I,N,C,X].includes(-1))return false;
+    const end=lines.reduce((a,r)=>(r[C]!==""||r[X]!=="")&&r[D]>a?r[D]:a,"");
+    if(!end||end<=(row("World").date||""))return false;
+    const names=new Intl.DisplayNames(["en"],{type:"region"});
+    const who={},world=[{},{}];
+    for(const r of lines){
+      if(r[D]>end)continue;
+      let alt="";try{alt=names.of(r[I])||"";}catch(e){}
+      const name=data[r[N]]?r[N]:data[alt]?alt:null;
+      [C,X].forEach((col,k)=>{
+        const v=Number(r[col]||0);
+        world[k][r[D]]=(world[k][r[D]]||0)+v;
+        if(name)(who[name]||(who[name]=[[],[]]))[k].push([r[D],v]);
+      });
+    }
+    Object.assign(data,who);
+    data.World=world.map(w=>Object.entries(w));
+    return true;
+  }catch(e){return false;}
+}
 async function refresh(){
   data={};
   const r=await Promise.allSettled(METRICS.map((m,k)=>load(k)));
   const bad=r.filter(x=>x.status=="rejected").length;
+  const fromWHO=await loadWHO();
   const latest=row("World").date;
-  $("status").textContent=bad?T("Some data did not load. Check your internet connection and reload the page."):`${T("Latest data: week ending")} ${latest}. ${T("Last checked:")} ${new Date().toLocaleString()}`;
+  $("status").textContent=bad?T("Some data did not load. Check your internet connection and reload the page."):`${T("Latest data: week ending")} ${latest}. ${T("Last checked:")} ${new Date().toLocaleString()}. ${T(fromWHO?"Source: WHO file":"Source: backup copy (may be older)")}`;
   render();
   fillPick();
 }

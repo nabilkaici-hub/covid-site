@@ -60,6 +60,9 @@ dialog input{width:100%;box-sizing:border-box}
 #toprow{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:flex-start;margin-top:12px}
 #auth{margin:0}
 #sharebox{margin-inline-start:auto;text-align:end;max-width:360px}
+#sharemenu{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;margin-top:8px}
+#sharemenu[hidden]{display:none}
+#sharemenu a,#sharemenu button{font:inherit;padding:6px 10px;border:1px solid var(--accent);border-radius:6px;background:var(--card);color:var(--ink);text-decoration:none;cursor:pointer}
 </style>
 </head>
 <body>
@@ -75,7 +78,7 @@ dialog input{width:100%;box-sizing:border-box}
 <button type="button" id="out" hidden>Log out</button>
 <p id="msg" role="status"></p>
 </form>
-<div id="sharebox"><button id="share">Share</button> <span id="shared" role="status"></span><input id="link" readonly hidden aria-label="Link" style="width:100%"> </div>
+<div id="sharebox"><button id="share">Share</button> <span id="shared" role="status"></span><div id="sharemenu" hidden><a id="wa" target="_blank" rel="noopener">WhatsApp</a><a id="fb" target="_blank" rel="noopener">Facebook</a><a id="tg" target="_blank" rel="noopener">Telegram</a><button type="button" id="copy">Copy link</button></div><input id="link" readonly hidden aria-label="Link" style="width:100%"> </div>
 </div>
 <p id="status" role="status">Loading the latest data…</p>
 <section class="stats" id="world"></section>
@@ -106,6 +109,7 @@ dialog input{width:100%;box-sizing:border-box}
 <script>
 const LANG=["fr","ar"].includes(new URLSearchParams(location.search).get("lang"))?new URLSearchParams(location.search).get("lang"):"en";
 const WORDS={
+"Copy link":["Copier le lien","نسخ الرابط"],
 "Close":["Fermer","إغلاق"],
 "Total cases":["Total des cas","إجمالي الإصابات"],"Total deaths":["Total des décès","إجمالي الوفيات"],
 "Worst week":["Pire semaine","أسوأ أسبوع"],"Last week with cases":["Dernière semaine avec des cas","آخر أسبوع سُجلت فيه إصابات"],
@@ -238,13 +242,22 @@ async function share(){
   const name=$("pick").value,r=row(name);
   const url=`${location.origin}${location.pathname}?lang=${LANG}&country=${encodeURIComponent(name)}`;
   const text=`${name}: ${T("Cases in latest week")} ${fmt(r.v[2])}, ${T("Deaths in latest week")} ${fmt(r.v[3])} (${r.date})`;
-  // phones open the share menu; computers copy the link and also show it
+  // phones open their own share menu; computers get the menu below
   if(navigator.share&&matchMedia("(pointer:coarse)").matches){
     try{await navigator.share({title:document.title,text,url});return;}catch(e){if(e.name=="AbortError")return;}
   }
-  const box=$("link");
-  box.hidden=false;box.value=`${text} ${url}`;box.select();
-  try{await navigator.clipboard.writeText(box.value);$("shared").textContent=T("Link copied.");}catch(e){}
+  const menu=$("sharemenu"),u=encodeURIComponent(url),t=encodeURIComponent(text);
+  if(!menu.hidden){menu.hidden=true;return;}
+  $("wa").href=`https://wa.me/?text=${t}%20${u}`;
+  $("fb").href=`https://www.facebook.com/sharer/sharer.php?u=${u}`;
+  $("tg").href=`https://t.me/share/url?url=${u}&text=${t}`;
+  $("copy").onclick=async()=>{
+    menu.hidden=true;
+    try{await navigator.clipboard.writeText(`${text} ${url}`);$("shared").textContent=T("Link copied.");}
+    catch(e){const box=$("link");box.hidden=false;box.value=`${text} ${url}`;box.select();}
+    setTimeout(()=>{$("shared").textContent="";},3000);
+  };
+  menu.hidden=false;
 }
 let points=[];
 // show the figures for the week under the mouse or finger
@@ -280,7 +293,7 @@ function summary(){
 }
 function chart(){
   summary();
-  $("shared").textContent="";$("link").hidden=true;$("tip").hidden=true;points=[];
+  $("shared").textContent="";$("link").hidden=true;$("sharemenu").hidden=true;$("tip").hidden=true;points=[];
   const other=$("pick2").disabled?"":$("pick2").value;
   if(other){compare($("pick").value,other);return;}
   const rows=[...(data[$("pick").value]?.[metric]||[])].sort((a,b)=>a[0]<b[0]?-1:1);

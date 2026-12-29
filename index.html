@@ -41,6 +41,7 @@ h2{font-size:1.1rem;margin:0 0 8px}
 @media(max-width:800px){.maprow{grid-template-columns:minmax(0,1fr)}}
 main{max-width:1300px}
 #share{font:inherit;padding:6px 16px;background:#0b6e75;color:#fff;border:0;cursor:pointer}
+#tip{font-weight:700;color:var(--ink);min-height:1.5em}
 </style>
 </head>
 <body>
@@ -67,7 +68,7 @@ main{max-width:1300px}
 <p id="toprange" dir="auto"></p><div id="top"></div></section>
 </div>
 <div class="two">
-<section class="panel"><h2>Weekly figures</h2><select id="pick" aria-label="Country"></select><p><label>Compare with (subscribers) <select id="pick2" disabled></select></label> <button id="share">Share</button> <span id="shared" role="status"></span></p><div id="chart"></div></section>
+<section class="panel"><h2>Weekly figures</h2><select id="pick" aria-label="Country"></select><p><label>Compare with (subscribers) <select id="pick2" disabled></select></label> <button id="share">Share</button> <input id="link" readonly hidden aria-label="Link" style="width:100%"> <span id="shared" role="status"></span></p><div id="chart"></div><p id="tip" dir="auto">&nbsp;</p></section>
 </div>
 <input id="search" type="search" placeholder="Search a country" aria-label="Search a country">
 <div class="wrap"><table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table></div>
@@ -200,6 +201,7 @@ function compare(a,b){
   const max=Math.max(1,...series.flatMap(m=>[...m.values()]));
   const start=Date.parse(dates[0]),range=Date.parse(dates[dates.length-1])-start||1;
   const colors=["var(--accent)","#e08a1e"];
+  points=dates.map(d=>[d,[a,b].map((n,i)=>`${n}: ${fmt(series[i].get(d))}`).join(" | ")]);
   const lines=series.map((m,i)=>`<polyline fill="none" stroke="${colors[i]}" stroke-width="1.5" points="${[...m].sort().map(([d,v])=>`${(Date.parse(d)-start)/range*600},${150-v/max*145}`).join(" ")}"/>`).join("");
   $("chart").innerHTML=`<p><b style="color:${colors[0]}">■ ${a}</b> &nbsp; <b style="color:${colors[1]}">■ ${b}</b></p><p>${T("Highest week:")} ${fmt(max)}</p><svg viewBox="0 0 600 150" width="100%" style="direction:ltr">${lines}</svg><p dir="ltr" class="ends"><span>${dates[0]}</span><span>${dates[dates.length-1]}</span></p>`;
 }
@@ -207,13 +209,29 @@ async function share(){
   const name=$("pick").value,r=row(name);
   const url=`${location.origin}${location.pathname}?lang=${LANG}&country=${encodeURIComponent(name)}`;
   const text=`${name}: ${T("Cases in latest week")} ${fmt(r.v[2])}, ${T("Deaths in latest week")} ${fmt(r.v[3])} (${r.date})`;
-  try{
-    if(navigator.share)await navigator.share({title:document.title,text,url});
-    else{await navigator.clipboard.writeText(`${text} ${url}`);$("shared").textContent=T("Link copied.");}
-  }catch(e){}
+  // phones open the share menu; computers copy the link and also show it
+  if(navigator.share&&matchMedia("(pointer:coarse)").matches){
+    try{await navigator.share({title:document.title,text,url});return;}catch(e){if(e.name=="AbortError")return;}
+  }
+  const box=$("link");
+  box.hidden=false;box.value=`${text} ${url}`;box.select();
+  try{await navigator.clipboard.writeText(box.value);$("shared").textContent=T("Link copied.");}catch(e){}
+}
+let points=[];
+// show the figures for the week under the mouse or finger
+function hover(e){
+  const svg=$("chart").querySelector("svg");
+  if(!svg||!points.length)return;
+  const box=svg.getBoundingClientRect(),f=Math.min(1,Math.max(0,(e.clientX-box.left)/box.width));
+  let p;
+  if($("pick2").value&&!$("pick2").disabled){
+    const first=Date.parse(points[0][0]),t=first+f*(Date.parse(points[points.length-1][0])-first);
+    p=points.reduce((a,c)=>Math.abs(Date.parse(c[0])-t)<Math.abs(Date.parse(a[0])-t)?c:a);
+  }else p=points[Math.min(points.length-1,Math.floor(f*points.length))];
+  $("tip").textContent=`${p[0]} — ${p[1]}`;
 }
 function chart(){
-  $("shared").textContent="";
+  $("shared").textContent="";$("link").hidden=true;$("tip").textContent="\u00a0";points=[];
   const other=$("pick2").disabled?"":$("pick2").value;
   if(other){compare($("pick").value,other);return;}
   const rows=[...(data[$("pick").value]?.[metric]||[])].sort((a,b)=>a[0]<b[0]?-1:1);
@@ -222,6 +240,7 @@ function chart(){
   const w=rows.filter(r=>Math.round((end-Date.parse(r[0]))/864e5)%7==0);
   const max=Math.max(1,...w.map(r=>r[1]));
   const step=600/w.length;
+  points=w.map(r=>[r[0],fmt(r[1])]);
   const bars=w.map((r,i)=>`<rect x="${i*step}" y="${150-r[1]/max*145}" width="${step}" height="${r[1]/max*145}" fill="var(--accent)"><title>${r[0]}: ${fmt(r[1])}</title></rect>`).join("");
   $("chart").innerHTML=`<p>${T("Highest week:")} ${fmt(max)}</p><svg viewBox="0 0 600 150" width="100%" style="direction:ltr" role="img" aria-label="${T("Weekly figures")}">${bars}</svg><p dir="ltr" class="ends"><span>${w[0][0]}</span><span>${w[w.length-1][0]}</span></p>`;
 }
@@ -312,6 +331,7 @@ async function refresh(){
 }
 $("pick").onchange=$("pick2").onchange=chart;
 $("share").onclick=share;
+$("chart").onpointermove=$("chart").onpointerdown=hover;
 $("span").onchange=$("topspan").onchange=visuals;
 $("search").oninput=render;
 $("more").onclick=()=>{shown+=20;render();};

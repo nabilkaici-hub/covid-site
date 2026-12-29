@@ -43,6 +43,11 @@ main{max-width:1300px}
 #share{font:inherit;padding:6px 16px;background:#0b6e75;color:#fff;border:0;cursor:pointer}
 #tip{position:fixed;z-index:20;margin:0;padding:6px 10px;background:var(--ink);color:var(--bg);border-radius:6px;font-weight:700;pointer-events:none;max-width:260px}
 #tip[hidden]{display:none}
+.head{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between}
+#summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;flex:1 1 320px;max-width:560px;margin:0;align-content:start}
+#summary div{border:1px solid var(--line);border-radius:6px;padding:8px}
+#summary dt{color:var(--mute);font-size:.85rem}#summary dd{margin:0;font-size:1.25rem;font-weight:700;color:var(--accent)}
+#summary small{display:block;font-size:.8rem;font-weight:400;color:var(--mute)}
 </style>
 </head>
 <body>
@@ -67,7 +72,7 @@ main{max-width:1300px}
 <p id="toprange" dir="auto"></p><div id="top"></div></section>
 </div>
 <div class="two">
-<section class="panel"><h2>Weekly figures</h2><select id="pick" aria-label="Country"></select><p><label>Compare with <select id="pick2" disabled></select></label> <button id="share">Share</button> <input id="link" readonly hidden aria-label="Link" style="width:100%"> <span id="shared" role="status"></span></p><div id="chart"></div><p id="tip" dir="auto" hidden></p></section>
+<section class="panel"><h2>Weekly figures</h2><div class="head"><div><select id="pick" aria-label="Country"></select><p><label>Compare with <select id="pick2" disabled></select></label> <button id="share">Share</button> <input id="link" readonly hidden aria-label="Link" style="width:100%"> <span id="shared" role="status"></span></p><p class="tabs"><button id="all_" aria-pressed="true">All</button><button id="year" aria-pressed="false">Last year</button></p></div><dl id="summary"></dl></div><div id="chart"></div><p id="tip" dir="auto" hidden></p></section>
 </div>
 <p>Choose a period (leave empty for all time). Weeks are counted by their end date.<br><span id="lock"></span><br><label>From <input type="date" id="from" disabled></label> <label>To <input type="date" id="to" disabled></label> <button id="all" disabled>All time</button></p>
 <div class="tabs"><button id="m0" aria-pressed="true">Cases</button><button id="m1" aria-pressed="false">Deaths</button></div>
@@ -86,6 +91,10 @@ main{max-width:1300px}
 <script>
 const LANG=["fr","ar"].includes(new URLSearchParams(location.search).get("lang"))?new URLSearchParams(location.search).get("lang"):"en";
 const WORDS={
+"Total cases":["Total des cas","إجمالي الإصابات"],"Total deaths":["Total des décès","إجمالي الوفيات"],
+"Worst week":["Pire semaine","أسوأ أسبوع"],"Last week with cases":["Dernière semaine avec des cas","آخر أسبوع سُجلت فيه إصابات"],
+"Cases, last 28 days":["Cas, 28 derniers jours","الإصابات في آخر 28 يومًا"],
+"All":["Tout","الكل"],"Last year":["Dernière année","آخر سنة"],
 "Date search and country comparison: $20 for a year, or $3 for 30 days. Payment is coming soon.":["Recherche par dates et comparaison de pays : 20 $ par an, ou 3 $ pour 30 jours. Paiement bientôt disponible.","البحث حسب التاريخ ومقارنة الدول: 20 دولارًا في السنة، أو 3 دولارات لمدة 30 يومًا. الدفع متاح قريبًا."],
 "Compare with":["Comparer avec","قارن مع"],
 "Share":["Partager","مشاركة"],"Link copied.":["Lien copié.","تم نسخ الرابط."],
@@ -198,6 +207,8 @@ function compare(a,b){
     const end=rows.reduce((x,r)=>r[0]>x?r[0]:x,"");
     return new Map(rows.filter(r=>Math.round((Date.parse(end)-Date.parse(r[0]))/864e5)%7==0));
   });
+  const newest=series.flatMap(m=>[...m.keys()]).sort().pop();
+  for(const m of series)for(const d of [...m.keys()])if(!inRange(d,newest))m.delete(d);
   const dates=[...new Set(series.flatMap(m=>[...m.keys()]))].sort();
   if(!dates.length){$("chart").textContent=T("No data");return;}
   const max=Math.max(1,...series.flatMap(m=>[...m.values()]));
@@ -238,14 +249,28 @@ function hover(e){
   tip.style.left=Math.max(4,x+w>innerWidth?e.clientX-w-14:x)+"px";
   tip.style.top=Math.max(4,e.clientY-tip.offsetHeight-10)+"px";
 }
+let yearOnly=false;
+const inRange=(d,end)=>!yearOnly||Date.parse(end)-Date.parse(d)<365*864e5;
+// key facts for the selected country, from all its weeks
+function summary(){
+  const weeks=k=>{const rows=data[$("pick").value]?.[k]||[];const end=rows.reduce((x,r)=>r[0]>x?r[0]:x,"");return [rows.filter(r=>Math.round((Date.parse(end)-Date.parse(r[0]))/864e5)%7==0),end];};
+  const [c,end]=weeks(0),[d]=weeks(1);
+  if(!c.length){$("summary").innerHTML="";return;}
+  const sum=a=>a.reduce((x,r)=>x+r[1],0);
+  const worst=c.reduce((a,r)=>r[1]>a[1]?r:a);
+  const last=c.filter(r=>r[1]>0).map(r=>r[0]).sort().pop()||"—";
+  const items=[["Total cases",fmt(sum(c))],["Total deaths",d.length?fmt(sum(d)):T("No data")],["Worst week",`${fmt(worst[1])} <small>${worst[0]}</small>`],["Last week with cases",last],["Cases, last 28 days",fmt(sum(c.filter(r=>Date.parse(end)-Date.parse(r[0])<28*864e5)))]];
+  $("summary").innerHTML=items.map(([k,v])=>`<div><dt>${T(k)}</dt><dd>${v}</dd></div>`).join("");
+}
 function chart(){
+  summary();
   $("shared").textContent="";$("link").hidden=true;$("tip").hidden=true;points=[];
   const other=$("pick2").disabled?"":$("pick2").value;
   if(other){compare($("pick").value,other);return;}
   const rows=[...(data[$("pick").value]?.[metric]||[])].sort((a,b)=>a[0]<b[0]?-1:1);
   if(!rows.length){$("chart").textContent=T("No data");return;}
   const end=Date.parse(rows[rows.length-1][0]);
-  const w=rows.filter(r=>Math.round((end-Date.parse(r[0]))/864e5)%7==0);
+  const w=rows.filter(r=>Math.round((end-Date.parse(r[0]))/864e5)%7==0&&inRange(r[0],rows[rows.length-1][0]));
   const max=Math.max(1,...w.map(r=>r[1]));
   const step=600/w.length;
   points=w.map(r=>[r[0],fmt(r[1])]);
@@ -339,6 +364,7 @@ async function refresh(){
 }
 $("pick").onchange=$("pick2").onchange=chart;
 $("share").onclick=share;
+for(const [id,v] of [["all_",false],["year",true]])$(id).onclick=()=>{yearOnly=v;$("all_").setAttribute("aria-pressed",!v);$("year").setAttribute("aria-pressed",v);chart();};
 $("chart").onpointermove=$("chart").onpointerdown=hover;
 $("chart").onpointerleave=()=>{$("tip").hidden=true;};
 $("span").onchange=$("topspan").onchange=visuals;

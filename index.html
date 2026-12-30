@@ -48,8 +48,8 @@ main{max-width:1300px}
 #summary div{border:1px solid var(--line);border-radius:6px;padding:8px}
 #summary dt{color:var(--mute);font-size:.85rem}#summary dd{margin:0;font-size:1.25rem;font-weight:700;color:var(--accent)}
 #summary small{display:block;font-size:.8rem;font-weight:400;color:var(--mute)}
-#periodbox :disabled,#comparebox :disabled{pointer-events:none}
-#periodbox,#comparebox{cursor:pointer}
+#periodbox :disabled,#comparebox :disabled,#csvbox :disabled{pointer-events:none}
+#periodbox,#comparebox,#csvbox{cursor:pointer}
 dialog{background:var(--card);color:var(--ink);border:1px solid var(--accent);border-radius:10px;padding:20px;max-width:min(360px,90vw)}
 dialog::backdrop{background:rgba(0,0,0,.6)}
 dialog input{width:100%;box-sizing:border-box}
@@ -75,6 +75,16 @@ button[value=in],button[aria-pressed=true],#newform button{background:#0b6e75!im
 #google{background:#fff!important;color:#1f1f1f!important;border-color:#c7cdd1!important}
 .tabs button{margin-inline-end:6px}
 #share,.buy{background:linear-gradient(90deg,#ff7a18,#e8366f)!important;color:#111!important;border-color:transparent!important;border-radius:8px!important;box-shadow:0 2px 8px rgba(232,54,111,.35)!important}
+/* phones */
+@media(max-width:600px){
+main{padding:10px}h1{font-size:1.35rem;padding:12px}
+#auth input{width:100%;box-sizing:border-box;margin:4px 0}
+#sharebox{max-width:100%}
+.stats{grid-template-columns:1fr 1fr}.stats b{font-size:1.15rem}
+th,td{padding:6px;font-size:.85rem}
+#showing{font-size:1.05rem}
+input[type=date]{width:70%}
+}
 </style>
 </head>
 <body>
@@ -110,7 +120,7 @@ button[value=in],button[aria-pressed=true],#newform button{background:#0b6e75!im
 <p id="toprange" dir="auto"></p><div id="top"></div></section>
 </div>
 <div class="two">
-<section class="panel"><h2>Weekly figures</h2><div class="head"><div><select id="pick" aria-label="Country"></select><p><label id="comparebox">Compare with <select id="pick2" disabled></select></label> </p><p class="tabs"><button id="all_" aria-pressed="true">All</button><button id="year" aria-pressed="false">Last year</button></p></div><dl id="summary"></dl></div><div id="chart"></div><p id="tip" dir="auto" hidden></p></section>
+<section class="panel"><h2>Weekly figures</h2><div class="head"><div><select id="pick" aria-label="Country"></select><p><label id="comparebox">Compare with <select id="pick2" disabled></select></label> </p><p class="tabs"><button id="all_" aria-pressed="true">All</button><button id="year" aria-pressed="false">Last year</button> <span id="csvbox"><button id="csv" disabled>Download CSV</button></span></p></div><dl id="summary"></dl></div><div id="chart"></div><p id="tip" dir="auto" hidden></p></section>
 </div>
 <p id="periodbox">Choose a period (leave empty for all time). Weeks are counted by their end date.<br><span id="lock"></span> <a id="buy" class="buy" target="_blank" rel="noopener" hidden>Subscribe</a><br><label>From <input type="date" id="from" disabled></label> <label>To <input type="date" id="to" disabled></label> <button id="all" disabled>All time</button></p>
 <div class="tabs"><button id="m0" aria-pressed="true">Cases</button><button id="m1" aria-pressed="false">Deaths</button></div>
@@ -124,12 +134,15 @@ button[value=in],button[aria-pressed=true],#newform button{background:#0b6e75!im
 <li>Countries test and report differently, so compare them with care.</li></ul>
 <p><a href="https://ourworldindata.org/coronavirus">Source: World Health Organization data, processed by Our World in Data.</a></p>
 
-<p><a href="privacy.html">About and Privacy</a></p>
+<p><a href="privacy.html">About and Privacy</a> · <a href="mailto:nabil.kaici@gmail.com?subject=COVID%20Tracker%20feedback">Send feedback</a></p>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/plotly.js-geo-dist-min@2.35.2/plotly-geo.min.js"></script>
 <script>
 const LANG=["fr","ar"].includes(new URLSearchParams(location.search).get("lang"))?new URLSearchParams(location.search).get("lang"):"en";
 const WORDS={
+"Send feedback":["Envoyer un avis","أرسل رأيك"],
+"Download CSV":["Télécharger CSV","تنزيل CSV"],
+"Cases per million":["Cas par million","الإصابات لكل مليون"],
 "Continue with Google":["Continuer avec Google","المتابعة باستخدام Google"],
 "About and Privacy":["À propos et confidentialité","حول الموقع والخصوصية"],
 "Forgot password?":["Mot de passe oublié ?","نسيت كلمة المرور؟"],
@@ -144,7 +157,7 @@ const WORDS={
 "Worst week":["Pire semaine","أسوأ أسبوع"],"Last week with cases":["Dernière semaine avec des cas","آخر أسبوع سُجلت فيه إصابات"],
 "Cases, last 28 days":["Cas, 28 derniers jours","الإصابات في آخر 28 يومًا"],
 "All":["Tout","الكل"],"Last year":["Dernière année","آخر سنة"],
-"Date search and country comparison: $3 a month or $20 a year. After paying, reload this page.":["Recherche par dates et comparaison de pays : 3 $ par mois ou 20 $ par an. Après le paiement, rechargez la page.","البحث حسب التاريخ ومقارنة الدول: 3 دولارات شهريًا أو 20 دولارًا سنويًا. بعد الدفع، أعد تحميل الصفحة."],
+"Date search, country comparison and CSV download: $3 a month or $20 a year. After paying, reload this page.":["Recherche par dates, comparaison de pays et fichiers CSV : 3 $ par mois ou 20 $ par an. Après le paiement, rechargez la page.","البحث حسب التاريخ ومقارنة الدول وتنزيل CSV: 3 دولارات شهريًا أو 20 دولارًا سنويًا. بعد الدفع، أعد تحميل الصفحة."],
 "Compare with":["Comparer avec","قارن مع"],
 "Share":["Partager","مشاركة"],"Link copied.":["Lien copié.","تم نسخ الرابط."],
 "Last 7 days":["7 derniers jours","آخر 7 أيام"],
@@ -245,10 +258,10 @@ function calc(rows){
   }
   return [sum,last[1],last[0]];
 }
-const TITLES=["Cases in period","Deaths in period","Cases in latest week","Deaths in latest week"];
+const TITLES=["Cases in period","Deaths in period","Cases in latest week","Deaths in latest week","Cases per million"];
 function row(name){
   const c=calc(data[name]?.[0]||[]),d=calc(data[name]?.[1]||[]);
-  return {name,v:[c[0],d[0],c[1],d[1]],date:[c[2],d[2]].filter(Boolean).sort().pop()||""};
+  return {name,v:[c[0],d[0],c[1],d[1],pop[name]&&c[0]!==undefined?Math.round(c[0]/pop[name]*1e6):undefined],date:[c[2],d[2]].filter(Boolean).sort().pop()||""};
 }
 function compare(a,b){
   const series=[a,b].map(n=>{
@@ -317,7 +330,7 @@ function summary(){
   const sum=a=>a.reduce((x,r)=>x+r[1],0);
   const worst=c.reduce((a,r)=>r[1]>a[1]?r:a);
   const last=c.filter(r=>r[1]>0).map(r=>r[0]).sort().pop()||"—";
-  const items=[["Total cases",fmt(sum(c))],["Total deaths",d.length?fmt(sum(d)):T("No data")],["Worst week",`${fmt(worst[1])} <small>${worst[0]}</small>`],["Last week with cases",last],["Cases, last 28 days",fmt(sum(c.filter(r=>Date.parse(end)-Date.parse(r[0])<28*864e5)))]];
+  const items=[["Total cases",fmt(sum(c))],["Total deaths",d.length?fmt(sum(d)):T("No data")],["Worst week",`${fmt(worst[1])} <small>${worst[0]}</small>`],["Last week with cases",last],["Cases per million",pop[$("pick").value]?fmt(Math.round(sum(c)/pop[$("pick").value]*1e6)):T("No data")],["Cases, last 28 days",fmt(sum(c.filter(r=>Date.parse(end)-Date.parse(r[0])<28*864e5)))]];
   $("summary").innerHTML=items.map(([k,v])=>`<div><dt>${T(k)}</dt><dd>${v}</dd></div>`).join("");
 }
 function chart(){
@@ -410,10 +423,36 @@ async function loadWHO(){
     return true;
   }catch(e){return false;}
 }
+let pop={};
+async function loadPop(){
+  try{
+    const res=await fetch(url("cases").replace("relative=absolute","relative=relative"));
+    if(!res.ok)return;
+    const best={};
+    for(const line of (await res.text()).trim().split(/\r?\n/).slice(1)){
+      const [name,,date,value]=parseLine(line);
+      if(Number(value)>(best[name]?.v||0))best[name]={v:Number(value),date};
+    }
+    for(const [name,b] of Object.entries(best)){
+      const hit=data[name]?.[0].find(r=>r[0]==b.date);
+      if(hit&&hit[1])pop[name]=hit[1]/b.v*1e6;
+    }
+  }catch(e){}
+}
+function download(){
+  const name=$("pick").value,from=$("from").value,to=$("to").value;
+  const [c,d]=[0,1].map(k=>new Map(data[name]?.[k]||[]));
+  const dates=[...new Set([...c.keys(),...d.keys()])].sort().filter(x=>(!from||x>=from)&&(!to||x<=to));
+  const csv="week,cases,deaths\n"+dates.map(x=>`${x},${c.get(x)??""},${d.get(x)??""}`).join("\n");
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
+  a.download=`covid-${name}.csv`;a.click();URL.revokeObjectURL(a.href);
+}
 async function refresh(){
   data={};
   const r=await Promise.allSettled(METRICS.map((m,k)=>load(k)));
   const bad=r.filter(x=>x.status=="rejected").length;
+  await loadPop();
   const fromWHO=await loadWHO();
   const latest=row("World").date;
   $("status").textContent=bad?T("Some data did not load. Check your internet connection and reload the page."):`${T("Latest data: week ending")} ${latest}. ${T("Last checked:")} ${new Date().toLocaleString()}. ${T(fromWHO?"Source: WHO file":"Source: backup copy (may be older)")}`;
@@ -422,6 +461,7 @@ async function refresh(){
 }
 $("pick").onchange=$("pick2").onchange=chart;
 $("share").onclick=share;
+$("csv").onclick=download;
 for(const [id,v] of [["all_",false],["year",true]])$(id).onclick=()=>{yearOnly=v;$("all_").setAttribute("aria-pressed",!v);$("year").setAttribute("aria-pressed",v);chart();};
 $("chart").onpointermove=$("chart").onpointerdown=hover;
 $("chart").onpointerleave=()=>{$("tip").hidden=true;};
@@ -449,9 +489,9 @@ const sb=window.supabase.createClient("https://lfcqynmanyrptvewnmeq.supabase.co"
 let check=0;
 function setPaid(until){
   for(const id of ["buy","buy2"])if($(id))$(id).hidden=!!until||$("out").hidden;
-  for(const id of ["from","to","all","pick2"])$(id).disabled=!until;
+  for(const id of ["from","to","all","pick2","csv"])$(id).disabled=!until;
   if($("pick2").onchange){if(!until)$("pick2").value="";$("pick2").onchange();}
-  $("lock").textContent=until?`${T("Subscription active until")} ${until}`:($("out").hidden?"":T("Date search and country comparison: $3 a month or $20 a year. After paying, reload this page."));
+  $("lock").textContent=until?`${T("Subscription active until")} ${until}`:($("out").hidden?"":T("Date search, country comparison and CSV download: $3 a month or $20 a year. After paying, reload this page."));
   if(!until){$("from").value=$("to").value="";if($("from").onchange)$("from").onchange();}
 }
 async function checkPaid(session){
@@ -518,7 +558,7 @@ form.before(home);
 $("closejoin").textContent=T("Close");
 // locked controls swallow clicks, so the style below lets the click reach the box around them
 document.addEventListener("click",e=>{
-  if(!$("from").disabled||!e.target.closest("#periodbox,#comparebox"))return;
+  if(!$("from").disabled||!e.target.closest("#periodbox,#comparebox,#csvbox"))return;
   e.preventDefault();
   const loggedIn=!$("out").hidden;
   if(loggedIn)$("price").textContent=$("lock").textContent;

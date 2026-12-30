@@ -82,7 +82,7 @@ dialog input{width:100%;box-sizing:border-box}
 <div id="toprow">
 <form id="auth">
 <span id="who">Log in or sign up</span>
-<span id="fields"><input id="email" type="email" placeholder="Email" aria-label="Email" autocomplete="email" required>
+<span id="fields"><button type="button" id="google">Continue with Google</button> <input id="email" type="email" placeholder="Email" aria-label="Email" autocomplete="email" required>
 <input id="pass" type="password" placeholder="Password (8+ characters)" aria-label="Password" minlength="8" autocomplete="current-password" required>
 <button value="in">Log in</button> <button value="up">Sign up</button> <button type="button" id="forgot">Forgot password?</button></span>
 <button type="button" id="out" hidden>Log out</button>
@@ -114,11 +114,14 @@ dialog input{width:100%;box-sizing:border-box}
 <li>Countries test and report differently, so compare them with care.</li></ul>
 <p><a href="https://ourworldindata.org/coronavirus">Source: World Health Organization data, processed by Our World in Data.</a></p>
 
+<p><a href="privacy.html">About and Privacy</a></p>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/plotly.js-geo-dist-min@2.35.2/plotly-geo.min.js"></script>
 <script>
 const LANG=["fr","ar"].includes(new URLSearchParams(location.search).get("lang"))?new URLSearchParams(location.search).get("lang"):"en";
 const WORDS={
+"Continue with Google":["Continuer avec Google","المتابعة باستخدام Google"],
+"About and Privacy":["À propos et confidentialité","حول الموقع والخصوصية"],
 "Forgot password?":["Mot de passe oublié ?","نسيت كلمة المرور؟"],
 "Choose a new password":["Choisissez un nouveau mot de passe","اختر كلمة مرور جديدة"],
 "Save password":["Enregistrer","حفظ كلمة المرور"],
@@ -458,6 +461,10 @@ function show(session){
   // the buyer must pay with the same email as their account here
   if(session)for(const id of ["buy","buy2"])if($(id))$(id).href=`https://nabilkaici.gumroad.com/l/dfnhq?wanted=true&email=${encodeURIComponent(session.user.email)}`;
 }
+$("google").onclick=async()=>{
+  const {error}=await sb.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin+location.pathname}});
+  if(error)$("msg").textContent=error.message;
+};
 $("forgot").onclick=async()=>{
   const email=$("email").value.trim();
   if(!email){$("msg").textContent=T("Type your email first.");$("email").focus();return;}
